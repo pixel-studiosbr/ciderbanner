@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickMapTile } from '../world/tilepick.js';
 import { screenToTile } from '../render/camera.js';
 import { ABILITIES, CLASSES, STATUS, REACTIONS, SUPPORTS, MOVEMENTS, COUNTER_REACTIONS, effectTiles, targetTiles, computeEffect, hitChance, stat, abilityInfo, abilityCT, abilityRange, weaponRange, isRanged, isShaped, facingFrom } from './rules.js';
 import { SKILLSET } from './data.js';
@@ -26,8 +27,10 @@ const faceTo = (u, x, z) => { const dx = x - u.x, dz = z - u.z; if (!dx && !dz) 
 export class PlayerController {
   constructor(battle, ui, overlay, camera, canvas) {
     Object.assign(this, { battle, ui, overlay, camera, canvas }); this.ray = new THREE.Raycaster(); this.mouse = new THREE.Vector2(); this.hover = null; this.pick = null; this.cancel = null; this.cursor = null; this.busyTurn = null;
-    canvas.addEventListener('mousemove', (e) => { this.mouse.set((e.clientX / canvas.clientWidth) * 2 - 1, -(e.clientY / canvas.clientHeight) * 2 + 1); this.updateHover(); });
-    canvas.addEventListener('click', () => { if (this.pick && this.hover) this.pick(this.hover); else if (this.confirmFn) this.confirmFn(); });
+    const point = (e) => { const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return; this.mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); this.updateHover(); };
+    canvas.addEventListener('pointermove', point);
+    canvas.addEventListener('pointerleave', () => { this.hover = null; });
+    canvas.addEventListener('click', (e) => { point(e); if (this.pick && this.hover) this.pick(this.hover); else if (!this.pick && this.confirmFn) this.confirmFn(); });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); this.cancel?.(); });
     // Registered before src/main.js's own keydown (the controller is built first), so a confirm on Space during a
     // player turn can stop the same key from also toggling auto-battle there.
@@ -97,12 +100,12 @@ export class PlayerController {
   }
   moveCursor(x, z) { const t = this.battle.map.at(x, z); if (!t) return; this.cursor = { x, z }; this.overlay.setCursor(x, z); this.onHover?.(this.cursor); }
   updateHover() {
-    const terrain = this.battle.scene.getObjectByName('terrain'); if (!terrain) return; this.ray.setFromCamera(this.mouse, this.camera.cam);
-    const hits = this.ray.intersectObjects(terrain.children, true).filter((h) => !h.object.name.includes('skirt'));
-    if (!hits.length) { this.hover = null; if (!this.cursor) this.overlay.setCursor(null); return; }
-    const p = hits[0].point; const n = hits[0].face?.normal || new THREE.Vector3(0, 1, 0); const x = Math.floor(p.x + n.x * -0.01), z = Math.floor(p.z + n.z * -0.01);
-    const t = this.battle.map.at(x, z); if (!t) { this.hover = null; return; }
-    if (!this.hover || this.hover.x !== x || this.hover.z !== z) { this.hover = { x, z }; this.cursor = { x, z }; this.overlay.setCursor(x, z); this.onHover?.(this.hover); }
+    this.camera.cam.updateMatrixWorld();
+    this.ray.setFromCamera(this.mouse, this.camera.cam);
+    const tile = pickMapTile(this.battle.map, this.ray.ray.origin, this.ray.ray.direction);
+    if (!tile) { this.hover = null; if (!this.cursor) this.overlay.setCursor(null); return; }
+    const { x, z } = tile;
+    if (!this.hover || this.hover.x !== x || this.hover.z !== z || this.cursor?.x !== x || this.cursor?.z !== z) { this.hover = { x, z }; this.cursor = { x, z }; this.overlay.setCursor(x, z); this.onHover?.(this.hover); }
   }
   pickTile = (valid) => new Promise((res) => {
     const ok = new Set(valid.map((t) => `${t.x},${t.z}`));

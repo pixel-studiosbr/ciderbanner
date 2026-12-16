@@ -11,9 +11,9 @@
     radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
 .t-logo { position: absolute; left: 0; right: 0; top: 13%; text-align: center; pointer-events: none; animation: t-logo-in 1.6s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes t-logo-in { 0% { opacity: 0; transform: translateY(-10px); letter-spacing: 6px; } 100% { opacity: 1; transform: none; } }
-.t-of { font: 26px/1 'Cinder Display', 'DejaVu Serif', serif; letter-spacing: 14px; text-indent: 14px; color: #e9d7a8; text-transform: uppercase;
+.t-of { font: 26px/1 "Pixel Pulso", 'Cinder Display', 'DejaVu Serif', serif; letter-spacing: 14px; text-indent: 14px; color: #e9d7a8; text-transform: uppercase;
   text-shadow: 2px 2px 0 #1a0f06, -1px -1px 0 #1a0f06, 1px -1px 0 #1a0f06, -1px 1px 0 #1a0f06, 0 0 18px rgba(0,0,0,.6); }
-.t-name { position: relative; display: inline-block; margin-top: 6px; font: 68px/1 'Cinder Display', 'DejaVu Serif', serif; letter-spacing: 10px; text-indent: 10px; text-transform: uppercase; }
+.t-name { position: relative; display: inline-block; margin-top: 6px; font: 68px/1 "Pixel Pulso", 'Cinder Display', 'DejaVu Serif', serif; letter-spacing: 10px; text-indent: 10px; text-transform: uppercase; }
 .t-name span { display: block; }
 .t-name .b { color: #1a0d05; text-shadow: 3px 0 0 #1a0d05, -3px 0 0 #1a0d05, 0 3px 0 #1a0d05, 0 -3px 0 #1a0d05, 3px 3px 0 #1a0d05, -3px -3px 0 #1a0d05, 3px -3px 0 #1a0d05, -3px 3px 0 #1a0d05, 7px 8px 0 rgba(0,0,0,.7), 0 0 40px rgba(255,150,60,.35); }
 .t-name .f { position: absolute; left: 0; top: 0; right: 0; color: transparent; -webkit-background-clip: text; background-clip: text;

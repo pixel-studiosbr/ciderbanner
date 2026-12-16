@@ -223,7 +223,7 @@ export const PROPS = [
   { type: 'bush', x: 6.5, z: 16.5 }, { type: 'flowers', x: 7.5, z: 16.5 },   // was 7.5,18.5 -- farm-track lane
   // --- the south-east barn and the orchard knoll ---
   { type: 'house', x: 11, z: 18, w: 2, d: 2, rot: 0, storeys: 1, chimney: 'right', style: 'timber', barn: true, roof: 'brown' },
-  { type: 'fence', x: 15, z: 18, len: 2, dir: 'x' },   // ROUND 4: at x=16 this rail sealed (16,19)+(17,19) between two void bites
+  { type: 'fence', x: 15, z: 18, len: 1, dir: 'x' }, { type: 'fence', x: 16, z: 18, len: 1, dir: 'x' },   // ROUND 4: at x=16 this rail sealed (16,19)+(17,19) between two void bites
   { type: 'hay', x: 15.68, z: 16.7 }, { type: 'trough', x: 14.5, z: 16.5 }, { type: 'barrel', x: 15.2, z: 16.24 },
   { type: 'oak', x: 18.5, z: 16.5 }, { type: 'oak', x: 18.5, z: 18.5 }, { type: 'pine', x: 19.5, z: 16.5 },
   { type: 'rock', x: 19.5, z: 15.5 }, { type: 'bush', x: 16.5, z: 16.5 }, { type: 'flowers', x: 13.5, z: 18.5 },

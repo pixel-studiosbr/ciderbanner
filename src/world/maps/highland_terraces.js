@@ -145,7 +145,8 @@ const P = (o) => {
 };
 // --- the crown: the summit shrine on the east horn, the corrie tarn on the west ---
 P({ type: 'tower', x: 17, z: 2, w: 2, d: 2, th: 3.8 });
-P({ type: 'ruin', x: 15, z: 0, len: 2, dir: 'z', th: 1.5 });
+// Keep the lower access to the summit crest clear (also inherited by Rimewood).
+P({ type: 'ruin', x: 15, z: 0, len: 1, dir: 'z', th: 1.5 });
 P({ type: 'pillar', x: 16.5, z: 2.5, h: 1.5 }); P({ type: 'pillar', x: 19.5, z: 3.5, h: 1.1 });
 P({ type: 'grave', x: 16.5, z: 3.5 }); P({ type: 'grave', x: 19.5, z: 2.5 });
 P({ type: 'oak', x: 1.5, z: 2.5 }); P({ type: 'rock', x: 4.5, z: 2.5 }); P({ type: 'rock_small', x: 5.5, z: 2.5 });

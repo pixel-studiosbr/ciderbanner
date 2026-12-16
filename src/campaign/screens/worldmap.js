@@ -1,5 +1,6 @@
 // Chapter world map: the painted realm with battle nodes joined by inked roads, the company's banner-bearer standing
 // where it last fought, a glove cursor, the node card, and the command window. Arrows hop between nodes spatially.
+import './worldmap-fix.css';
 import { regionImg } from '../regions.js';
 import { h, esc, win, menu, dialog, sfx, pushKeys, portraitEl, bodySprite, setScene, navigate, pageUrl } from '../kit.js';
 import { loadSave, writeSave } from '../save.js';
@@ -32,9 +33,16 @@ export async function show(el, arg, { go }) {
     <div class="k-hint wm-hint"><kbd>&larr;</kbd><kbd>&rarr;</kbd>Viajar<kbd>Enter</kbd>Selecionar<kbd>Esc</kbd>Menu</div>
     <div class="wm-legend k-small"><span><i class="lg story"></i>Batalha da história</span><span><i class="lg side"></i>Escaramuça</span><span><i class="lg won"></i>Vencida</span><span><i class="lg town"></i>Cidade</span>${(sv.chapter || 1) >= 2 ? "<span><i class=\"lg road\"></i>Estrada</span>" : ''}</div>`;
   const stage = el.querySelector('.wm-stage'), svg = el.querySelector('.wm-roads'), layer = el.querySelector('.wm-nodes');
-  // cover, not contain: the parchment border is painted into the image, so a sliver of it cropping at odd aspects is fine
-  const fit = () => { const k = Math.max(innerWidth / MAP_IMG.w, innerHeight / MAP_IMG.h);
-    Object.assign(stage.style, { width: `${MAP_IMG.w * k}px`, height: `${MAP_IMG.h * k}px`, left: `${(innerWidth - MAP_IMG.w * k) / 2}px`, top: `${(innerHeight - MAP_IMG.h * k) / 2}px` }); };
+  // Keep the full painted map and all node anchors inside the viewport. On small screens reserve
+  // room underneath for the location selector and command windows rather than crop the artwork.
+  const fit = () => {
+    const compact = innerWidth < 1000 || innerHeight < 560;
+    el.classList.toggle('wm-compact', compact);
+    const w = innerWidth, h = compact ? Math.max(120, innerHeight * .49) : innerHeight;
+    const k = Math.min(w / MAP_IMG.w, h / MAP_IMG.h);
+    Object.assign(stage.style, { width: `${MAP_IMG.w * k}px`, height: `${MAP_IMG.h * k}px`, left: `${(w - MAP_IMG.w * k) / 2}px`, top: `${compact ? 0 : (h - MAP_IMG.h * k) / 2}px` });
+    el.style.setProperty('--wm-map-bottom', `${MAP_IMG.h * k}px`);
+  };
   fit(); addEventListener('resize', fit);
 
   // ---- nodes & roads ----
@@ -73,6 +81,12 @@ export async function show(el, arg, { go }) {
   const card = win("Local", 'wm-card'); el.appendChild(card);
 
   let sel = 0; let busy = false;
+  const chooser = h('div', 'wm-chooser', '<label for="wm-location">Destino</label><select id="wm-location" aria-label="Escolher destino"></select><button type="button" class="wm-open">Abrir</button><button type="button" class="wm-system">Menu</button>');
+  const dest = chooser.querySelector('select');
+  for (const [i, n] of nodes.entries()) { const opt = document.createElement('option'); opt.value = String(i); opt.textContent = n.name; dest.appendChild(opt); }
+  chooser.addEventListener('click', (ev) => ev.stopPropagation());
+  dest.addEventListener('keydown', (ev) => ev.stopPropagation());
+  el.insertBefore(chooser, card);
   const describe = (n) => {
     const body = card.querySelector('.k-body');
     if (n.kind === 'road') {
@@ -91,7 +105,7 @@ export async function show(el, arg, { go }) {
     for (const e of foes) { const p = portraitEl(CLASSES[e.cls]?.sprite, 'k-portrait sm enemy', e.name[0]); p.title = `${e.name} (${className(e.cls)} Lv ${e.lvl})`; f.appendChild(p); }
   };
   const select = (i, hover = false) => {
-    if (i === sel && els[sel].classList.contains('sel')) return; els[sel]?.classList.remove('sel'); sel = i; els[i].classList.add('sel');
+    if (i === sel && els[sel].classList.contains('sel')) return; els[sel]?.classList.remove('sel'); sel = i; dest.value = String(i); els[i].classList.add('sel');
     const p = pos(nodes[i]); glove.style.left = `${p.x}%`; glove.style.top = `${p.y}%`; describe(nodes[i]); if (hover) sfx('cursor');
     // the card and command window sit on the half of the screen away from the node, so they never cover it
     const px = stage.offsetLeft + (p.x / 100) * stage.offsetWidth; el.classList.toggle('flip', px < innerWidth / 2);
@@ -159,6 +173,9 @@ export async function show(el, arg, { go }) {
       { onPick: (it) => act(it, TOWN), onBack: closeCmd });
     cmd = { w, m };
   };
+  dest.addEventListener('change', () => { closeCmd(); select(Number(dest.value)); });
+  chooser.querySelector('.wm-open').addEventListener('click', () => { closeCmd(); open(); });
+  chooser.querySelector('.wm-system').addEventListener('click', () => { closeCmd(); void sys(); });
   const off = pushKeys((k) => {
     if (busy) return;
     if (k === 'left') hop(-1, 0); else if (k === 'right') hop(1, 0); else if (k === 'up') hop(0, -1); else if (k === 'down') hop(0, 1);
