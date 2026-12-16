@@ -211,13 +211,22 @@ export class PlayerController {
       const canMove = E.canMove(u), canAct = E.canAct(u); const undo = u.moved && !u.acted && !u.charging && !!b.moveSnap;
       this.previewStrip({ reset: this.waitReset(u) });
       const attacks = canAct && abilityInfo(u, 'attack').usable ? this.attackTargets(u) : [];
-      const items = [undo ? { label: "Desfazer movimento", id: 'undo' } : { label: "Mover", id: 'move', enabled: canMove }, { label: "Atacar", id: 'quickattack', enabled: attacks.length > 0 }, { label: "Habilidades", id: 'act', enabled: canAct }, { label: "Esperar", id: 'wait' }, { label: "Estado", id: 'status' }, { label: "Batalha automática", id: 'auto' }];
+      const skills = u.abilityList.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].hidden && !ABILITIES[id].item);
+      const consumables = u.abilityList.filter((id) => ABILITIES[id]?.item && !ABILITIES[id].hidden);
+      const items = [
+        undo ? { label: "Desfazer movimento", id: 'undo' } : { label: "Mover", id: 'move', enabled: canMove },
+        { label: "Atacar", id: 'quickattack', enabled: attacks.length > 0 },
+        { label: "Habilidade", id: 'act', enabled: canAct && skills.some((id) => abilityInfo(u, id).usable) },
+        { label: "Item", id: 'items', enabled: canAct && consumables.some((id) => abilityInfo(u, id).usable) },
+        { label: "Esperar", id: 'wait' },
+        { label: "Estado", id: 'status' }, { label: "Auto", id: 'auto' }
+      ];
       // At the command menu, hovering another unit shows its card and, for an enemy, where it can walk next turn (red)
       // and the ring its weapon / skills reach beyond that (orange): together, every tile it can strike.
       this.onHover = (h) => { this.showHoverCard(h); this.overlay.clear(); this.overlay.showActive(u.x, u.z); const v = h && this.unitAt(h.x, h.z);
         if (v && !v.ko && E.teamOf(v) !== E.teamOf(u)) { const zn = strikeZone(E, v); this.overlay.showThreat(zn.walk, zn.strike); } };
       // the CT strip follows the highlighted command: Move / Act / Wait each show where this unit's next turn lands
-      const onSel = (it) => { const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidades' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
+      const onSel = (it) => { const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
       // Board shortcuts open a preview, never commit a move/attack on the first click.
       let shortcut = null;
       this.quickBoard = (h) => {
@@ -231,7 +240,7 @@ export class PlayerController {
         if (i < 0) return;
         shortcut = { x: h.x, z: h.z }; this.ui.menuMove(i - this.ui.menuSel); this.ui.menuConfirm();
       };
-      const choice = await this.menu(items, undo ? 'undo' : 'back', { onSel }); this.quickBoard = null; this.ui.announce(''); this.onHover = (h) => this.showHoverCard(h);
+      const choice = await this.menu(items, undo ? 'undo' : 'back', { onSel, commands: true }); this.quickBoard = null; this.ui.announce(''); this.onHover = (h) => this.showHoverCard(h);
       if (choice.id === 'back') continue;
       if (choice.id === 'undo') { if (b.undoMove(u)) { this.cursor = { x: u.x, z: u.z }; this.ui.announce("Movimento desfeito"); } continue; }
       if (choice.id === 'auto') { u.auto = true; this.ui.announce(`${u.name}: batalha automática`); result = null; break; } // hand this and future turns to the AI (toggle with the same command later)
@@ -259,8 +268,8 @@ export class PlayerController {
         if (u.moved && (u.acted || u.charging || !E.canAct(u))) { const f = await this.pickFacing(u, false); result = { done: true, facing: f }; break; }
         continue;
       }
-      if (choice.id === 'act' || choice.id === 'quickattack') {
-        const acted = choice.id === 'quickattack' ? await this.aim(u, 'attack', shortcut) : await this.actMenu(u);
+      if (choice.id === 'act' || choice.id === 'quickattack' || choice.id === 'items') {
+        const acted = choice.id === 'quickattack' ? await this.aim(u, 'attack', shortcut) : choice.id === 'items' ? await this.itemMenu(u, consumables) : await this.actMenu(u);
         if (this.decided() || u.ko) break;
         if (acted && (u.moved || !E.canMove(u))) { const f = await this.pickFacing(u, false); result = { done: true, facing: f }; break; }
         continue;
@@ -270,29 +279,32 @@ export class PlayerController {
     if (this.heatOn) this.overlay.setHeat?.(null);   // the map is a planning aid: it is off the field while the others move
     return result;
   }
-  // Act: Attack + one row per skillset (the genre's command layout); returns true once an ability was used.
-  async actMenu(u) {
-    const E = this.battle.engine; const primary = CLASSES[u.cls].name;
-    const sec = new Set(u.secondaryList || []);
-    const prim = u.abilityList.filter((id) => id !== 'attack' && !ABILITIES[id].hidden && !sec.has(id));
-    const second = u.abilityList.filter((id) => sec.has(id));
+  // Skills and consumables are separate commands. Both use the original targeting and action economy.
+  async itemMenu(u, list) {
+    return this.abilityMenu(u, list, 'Item', 'items');
+  }
+  async abilityMenu(u, list, title, key) {
+    const E = this.battle.engine;
+    if (!list.length) return false;
     for (;;) {
-      const items = [{ label: "Atacar", id: 'attack', enabled: abilityInfo(u, 'attack').usable && this.attackTargets(u).length > 0 }];
-      if (prim.length) items.push({ label: SKILLSET[u.cls] || primary, id: 'set:p' });
-      if (second.length) items.push({ label: SKILLSET[u.secondary] || CLASSES[u.secondary]?.name || "Habilidades", id: 'set:s' });
-      const c = await this.menu(items, true, { mem: `${u.id}|act` }); if (c.id === 'back') return false;
-      if (c.id === 'attack') { if (await this.aim(u, 'attack')) return true; continue; }
-      const list = c.id === 'set:p' ? prim : second;
-      for (;;) {
-        const abs = list.map((id) => { const i = abilityInfo(u, id); return { label: i.item != null ? `${i.name} ×${i.item}` : i.name, id, mp: i.mp || null, enabled: i.usable, info: i }; });
-        // R15 wow #4: hovering a skill previews the CT strip under it: where this unit's next turn lands and, for a
-        // charged skill, the slot where it resolves (the dashed 'charge' cell), before anything is aimed.
-        const onSel = (it) => { const ab = ABILITIES[it?.id]; if (!ab) return; const ct = abilityCT(u, ab); this.previewStrip({ reset: u.moved || E.canMove(u) ? 0 : 20, charge: ct || null }, ct ? `CT ${ct}` : "Agir"); };
-        const a = await this.menu(abs, true, { mem: `${u.id}|${c.id}`, onSel }); if (a.id === 'back') break;
-        if (await this.aim(u, a.id)) return true;
-      }
-      if (E.checkVictory().over) return false;
+      if (!E.canAct(u) || E.checkVictory().over) return false;
+      const rows = list.map((id) => {
+        const i = abilityInfo(u, id);
+        return { label: i.name, id, mp: i.mp || null, quantity: i.item, enabled: i.usable, info: i };
+      });
+      if (!rows.some((it) => it.enabled)) return false;
+      const onSel = (it) => { const ab = ABILITIES[it?.id]; if (!ab) return; const ct = abilityCT(u, ab); this.previewStrip({ reset: u.moved || E.canMove(u) ? 0 : 20, charge: ct || null }, ct ? `CT ${ct}` : title); };
+      const a = await this.menu(rows, true, { title, mem: `${u.id}|${key}`, onSel });
+      if (a.id === 'back') return false;
+      if (await this.aim(u, a.id)) return true;
     }
+  }
+  async actMenu(u) {
+    const sec = new Set(u.secondaryList || []);
+    const list = u.abilityList.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].hidden && !ABILITIES[id].item);
+    // All equipped skills in one window; primary first, then secondary. No extra submenu.
+    const sorted = [...list.filter((id) => !sec.has(id)), ...list.filter((id) => sec.has(id))];
+    return this.abilityMenu(u, sorted, 'Habilidade', 'skills');
   }
   // Target an ability: red field, footprint, forecast, strip preview. Returns true once it was used.
   async aim(u, id, initial = null) {

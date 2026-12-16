@@ -1,3 +1,4 @@
+import './command-menu.css';
 import * as THREE from 'three';
 import { CLASSES, ABILITIES, STATUS, REACTIONS, SUPPORTS, MOVEMENTS, stat, abilityInfo, weaponRange, weaponPower } from '../game/rules.js';
 import { ITEMS, SLOTS, SLOT_NAME } from '../game/equipment.js';
@@ -96,8 +97,9 @@ const GUIDE = (() => { try { const q = new URLSearchParams(location.search); ret
 const CMD_HELP = {
   move: "Caminhe primeiro: mostra as casas azuis ao alcance da unidade.",
   undo: "Desfaça o passo. Permitido até agir.",
-  act: "Ataque com sua arma ou use uma habilidade.",
-  wait: "Encerre o turno e escolha uma direção. Turnos sem ações retornam mais rápido.",
+  act: "Use as técnicas e magias equipadas da unidade.",
+  items: "Use consumíveis disponíveis para esta unidade. Consome a ação do turno.",
+  wait: "Encerre o turno. Turnos sem ações retornam mais rápido.",
   status: "Atributos, habilidades e suporte desta unidade.",
   auto: "Entregue a unidade à IA. Esc no início de seu turno retoma o controle.",
   attack: "Ataque com a arma equipada.",
@@ -431,27 +433,30 @@ export class UI {
   menu(items, onPick, opts) { // items: [{label, mp, enabled, id}]
     opts = opts || this.nextMenuOpts || {}; this.nextMenuOpts = null;
     const m = this.el.menu;
-    // ROUND-6 (finding 4): the genre command window always carries Move/Act/Wait/Status/Auto-battle
-    // (ref06/ref54). Gameplay already passes all five in real turns, but a reduced base list (the
-    // capture scenario passes three) rendered a half-empty window. Base command menus — identified
-    // by having move/act/wait and no mp rows / Back — are merged to the canonical set; ability
-    // submenus stay the caller's list verbatim. The callback contract is unchanged: injected rows
-    // carry their canonical ids, which player.decide() already handles.
-    const BASE = [['move', "Mover"], ...(items.some((i) => i.id === 'quickattack') ? [['quickattack', 'Atacar']] : []), ['act', "Agir"], ['wait', "Esperar"], ['status', "Estado"], ['auto', "Batalha automática"]];
     const isAct = items.some((i) => i.mp != null || i.id === 'back');
-    if (!isAct && items.some((i) => i.id === 'move' || i.id === 'act' || i.id === 'wait')) {
+    const commands = opts.commands === true || (!isAct && items.some((i) => i.id === 'move' || i.id === 'undo') && items.some((i) => i.id === 'wait'));
+    if (commands) {
       const byId = new Map(items.map((i) => [i.id, i]));
-      // 'Undo Move' (player.js, after walking) occupies Move's row, as in classic tactics.
-      items = [...BASE.map(([id, label]) => byId.get(id) || (id === 'move' && byId.get('undo')) || { label, id }), ...items.filter((i) => !BASE.some(([bid]) => bid === i.id) && i.id !== 'undo')];
+      const base = [['move','Mover'],['quickattack','Atacar'],['act','Habilidade'],['items','Item'],['wait','Esperar'],['status','Estado'],['auto','Auto']];
+      items = base.map(([id,label]) => (id === 'move' && byId.has('undo') && { ...byId.get('undo'), label: 'Desfazer' }) || (byId.has(id) ? { ...byId.get(id), label } : { id, label, enabled: false }));
     }
+    m.classList.toggle('tactics-command', commands);
+    m.classList.toggle('tactics-list', !commands);
     this.menuItems = items; this.menuSel = Math.max(0, items.findIndex((i) => i.enabled !== false)); this.onPick = onPick;
     // after a move the useful next command is Act, not Undo Move (which the old default put under Enter)
     if (items[0]?.id === 'undo') { let ai = items.findIndex((i) => i.id === 'quickattack' && i.enabled !== false); if (ai < 0) ai = items.findIndex((i) => i.id === 'act' && i.enabled !== false); if (ai >= 0) this.menuSel = ai; }
     if (opts.selId != null) { const si = items.findIndex((i) => i.id === opts.selId && i.enabled !== false && i.id !== 'undo'); if (si >= 0) this.menuSel = si; }
     this.onMenuSel = opts.onSel || null;
     this.menuTitle = opts.title || this.titleFor(items, isAct);
-    m.innerHTML = `<div class="tab">${esc(this.menuTitle)}</div>` + items.map((it, i) => `<div class="item ${it.enabled === false ? 'dim' : ''} ${i === this.menuSel ? 'sel' : ''}" data-i="${i}">${esc(it.label)}${it.mp ? `<span class="mp">${it.mp} Mp</span>` : ''}</div>`).join('');
-    m.style.minWidth = `${Math.max(132, 10 * this.menuTitle.length + 34)}px`; // a long skillset plaque ("Black Magicks") wrapped onto the first row
+    const glyphs = { move:'↗', undo:'↶', quickattack:'†', act:'✧', items:'◇', wait:'◷', status:'i', auto:'»' };
+    const rows = items.map((it, i) => {
+      const extra = commands && i >= 5;
+      const cost = it.quantity != null ? `×${it.quantity}` : it.mp ? `${it.mp} MP` : '';
+      return `<div class="item ${extra ? 'cmd-extra' : ''} ${it.enabled === false ? 'dim' : ''} ${i === this.menuSel ? 'sel' : ''}" data-i="${i}" role="option" aria-selected="${i === this.menuSel}" aria-disabled="${it.enabled === false}">${commands ? `<span class="cmd-symbol" aria-hidden="true">${glyphs[it.id] || '·'}</span>` : ''}<span class="cmd-label">${esc(it.label)}</span>${commands && !extra ? `<span class="cmd-key" aria-hidden="true">${i+1}</span>` : ''}${cost ? `<span class="mp">${esc(cost)}</span>` : ''}</div>`;
+    });
+    m.innerHTML = `<div class="tab">${esc(commands ? 'Comandos' : this.menuTitle)}</div><div class="cmd-rows" role="listbox" aria-label="${esc(commands ? 'Comandos' : 'Opções')}">${commands ? rows.slice(0,5).join('') + `<div class="cmd-secondary">${rows.slice(5).join('')}</div>` : rows.join('')}</div>`;
+    m.style.minWidth = '';
+    m.querySelector('.cmd-rows').onwheel = (e) => e.stopPropagation();
     m.querySelectorAll('.item').forEach((el) => { el.onmouseenter = () => this.menuMove(+el.dataset.i - this.menuSel); el.onclick = () => { const i = +el.dataset.i; if (!this.menuItems || this.menuItems[i]?.enabled === false) return; this.menuMove(i - this.menuSel); this.menuConfirm(); }; });
     m.classList.remove('show'); void m.offsetWidth; m.classList.add('show'); // restart the ease-in
     if (this.guide) { this._menuHelp = this.helpFor(items[this.menuSel]); this.renderGuide(); }
@@ -468,7 +473,9 @@ export class UI {
   menuMove(d) {
     if (!this.menuItems) return; const n = this.menuSel + d;
     if ((n < 0 || n >= this.menuItems.length) && Math.abs(d) === 1 && !prefs().wrap) return;   // Options > Cursor Wrap off: stop at the ends
-    this.menuSel = (n + this.menuItems.length) % this.menuItems.length; this.el.menu.querySelectorAll('.item').forEach((el, i) => el.classList.toggle('sel', i === this.menuSel));
+    this.menuSel = (n + this.menuItems.length) % this.menuItems.length; this.el.menu.querySelectorAll('.item').forEach((el, i) => { el.classList.toggle('sel', i === this.menuSel); el.setAttribute('aria-selected', String(i === this.menuSel)); });
+    const row = this.el.menu.querySelector('.item.sel'), scroller = this.el.menu.querySelector('.cmd-rows');
+    if (row && scroller) { const r = row.getBoundingClientRect(), c = scroller.getBoundingClientRect(); if (r.bottom > c.bottom || r.top < c.top) row.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     if (this.guide) { this._menuHelp = this.helpFor(this.menuItems[this.menuSel]); this.renderGuide(); }
     try { this.onMenuSel?.(this.menuItems[this.menuSel]); } catch (e) { console.warn('menu onSel', e); }
   }
