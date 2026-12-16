@@ -284,17 +284,22 @@ function house(p, map) {
   // eave 0.32 -> 0.20: at 0.32 the roof of a 2x2 house overhung the neighbouring walkable tile by 0.42 tiles
   // and sliced any sprite standing there in half (CRITIQUE_R2 rank 8 / integration 7).
   const eave = 0.20, rise = topD * 0.52 + 0.25, thick = 0.09;
-  const halfD = topD / 2 + eave, L = topW + eave * 2 + 0.06, slope = Math.hypot(halfD, rise), ang = Math.atan2(rise, halfD);
+  // The pitch is measured from the WALL edge to the ridge, not from the extended eave.
+  // This closes the gap above the gable and lets the roof overhang descend naturally.
+  const halfD = topD / 2 + eave, L = topW + eave * 2 + 0.06;
+  const pitch = rise / (topD / 2), drop = eave * pitch;
+  const slope = Math.hypot(halfD, rise + drop), ang = Math.atan(pitch);
+  const roofOffset = thick * 0.5 * Math.cos(ang) - 0.01;
   for (const sgn of [1, -1]) {
-    const geo = texBox(L, thick, slope + 0.05, 0.62); // top face gets the tiles (L x slope)
+    const geo = texBox(L, thick, slope, 0.62);
     const slab = new THREE.Mesh(geo, [planks, planks, roofM, planks, planks, planks]); slab.castShadow = true; slab.receiveShadow = true; slab.userData.roofSlab = true;
-    slab.position.set(0, y + rise / 2 + thick * 0.5, sgn * halfD / 2); slab.rotation.x = sgn * ang; g.add(slab);
+    slab.position.set(0, y + (rise - drop) / 2 + roofOffset, sgn * halfD / 2); slab.rotation.x = sgn * ang; g.add(slab);
   }
-  g.add(mesh(new THREE.BoxGeometry(L + 0.04, 0.09, 0.2), SLATE, 0, y + rise + thick * 0.6, 0)); // ridge cap
-  // eaves: a fascia board along each gutter line plus rafter tails poking out under it
+  g.add(mesh(new THREE.BoxGeometry(L + 0.04, 0.09, 0.2), SLATE, 0, y + rise + roofOffset + thick * 0.5, 0)); // ridge cap
+  // Fascia and rafters follow the lowered eaves, instead of floating at wall-top height.
   for (const sgn of [1, -1]) {
-    const fy = y - eave * Math.tan(ang) * 0 + thick * 0.5, fz = sgn * halfD;
-    g.add(mesh(texBox(L, 0.11, 0.07, 0.5), planks, 0, fy + 0.02, fz + sgn * 0.02));
+    const fy = y - drop + roofOffset, fz = sgn * halfD;
+    g.add(mesh(texBox(L, 0.11, 0.07, 0.5), planks, 0, fy - 0.035, fz));
     const n = Math.max(3, Math.round(L / 0.55));
     for (let i = 0; i <= n; i++) g.add(mesh(new THREE.BoxGeometry(0.07, 0.06, 0.24), TIMBER, -L / 2 + L * i / n, fy + 0.1, fz - sgn * 0.08));
   }
