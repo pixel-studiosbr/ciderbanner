@@ -25,6 +25,8 @@ function rowsFor(page) {
     { id: 'endPrompt', label: "Aviso de fim de turno", kind: 'toggle', list: onOff, desc: "Pergunta antes de encerrar um turno em que a unidade ainda pode agir." },
     { id: 'confirm', label: "Confirmar ações", kind: 'toggle', list: onOff, desc: "Pergunta \"Executar?\" após escolher o alvo, antes de usar a habilidade." },
     { id: 'wrap', label: "Cursor circular", kind: 'toggle', list: onOff, desc: "Ao passar da última linha do menu, retorna à primeira." },
+    { id: 'quickBoard', label: 'Atalhos no tabuleiro', kind: 'toggle', list: onOff, desc: 'Clique em um destino ou inimigo para abrir a prévia de movimento ou ataque; confirme para executar.' },
+    { id: 'autoFacing', label: 'Direção automática', kind: 'toggle', list: onOff, desc: 'Ao encerrar o turno, fica voltado para o inimigo mais próximo. Desligue para escolher manualmente.' },
     { id: 'autoRotate', label: "Rotação automática da câmera", kind: 'toggle', list: onOff, desc: "Gira a câmera durante uma habilidade quando o alvo está escondido atrás de um teto ou penhasco." },
     { kind: 'reset', label: "Restaurar jogabilidade padrão", page },
   ];

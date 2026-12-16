@@ -106,9 +106,9 @@ const LABELS = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight:
 export const tokenLabel = (t) => LABELS[t] || t;
 
 // ---------------------------------------------------------------- storage
-const DEFAULTS = { v: 2, music: 8, sfx: 8, speed: 'normal', text: 'normal', endPrompt: true, confirm: false, wrap: true, autoRotate: true,
+const DEFAULTS = { v: 2, music: 8, sfx: 8, speed: 'normal', text: 'normal', endPrompt: true, confirm: false, wrap: true, autoRotate: true, quickBoard: true, autoFacing: true,
   uiScale: 'auto', textSize: 'normal', shake: 100, flash: 'full', palette: 'default', difficulty: 'normal', rewind: '10', keys: {} };
-export const SECTIONS = { audio: ['music', 'sfx'], gameplay: ['speed', 'text', 'endPrompt', 'confirm', 'wrap', 'autoRotate', 'rewind'], display: ['uiScale', 'textSize', 'shake', 'flash', 'palette'], controls: ['keys'] };
+export const SECTIONS = { audio: ['music', 'sfx'], gameplay: ['speed', 'text', 'endPrompt', 'confirm', 'wrap', 'autoRotate', 'quickBoard', 'autoFacing', 'rewind'], display: ['uiScale', 'textSize', 'shake', 'flash', 'palette'], controls: ['keys'] };
 export const defaults = () => JSON.parse(JSON.stringify(DEFAULTS));
 
 function store() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } }
@@ -121,7 +121,7 @@ export function sanitize(o) {
   out.music = int(src.music ?? out.music, 0, 10, DEFAULTS.music); out.sfx = int(src.sfx ?? out.sfx, 0, 10, DEFAULTS.sfx);
   out.difficulty = oneOf(DIFFICULTIES, src.difficulty, 'normal'); out.rewind = oneOf(REWINDS, String(src.rewind ?? '10'), '10');
   out.speed = oneOf(SPEEDS, src.speed, 'normal'); out.text = oneOf(TEXT_SPEEDS, src.text, 'normal');
-  for (const k of ['endPrompt', 'confirm', 'wrap', 'autoRotate']) if (typeof src[k] === 'boolean') out[k] = src[k];
+  for (const k of ['endPrompt', 'confirm', 'wrap', 'autoRotate', 'quickBoard', 'autoFacing']) if (typeof src[k] === 'boolean') out[k] = src[k];
   out.uiScale = oneOf(UI_SCALES, String(src.uiScale ?? 'auto'), 'auto'); out.textSize = oneOf(TEXT_SIZES, src.textSize, 'normal');
   out.shake = int(src.shake ?? 100, 0, 100, 100); out.shake -= out.shake % 10;
   out.flash = oneOf(FLASHES, src.flash, 'full'); out.palette = PALETTES[src.palette] ? src.palette : 'default';

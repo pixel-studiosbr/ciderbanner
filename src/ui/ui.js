@@ -369,7 +369,7 @@ export class UI {
         return `${i.name} (${bits}). ${desc.charAt(0).toUpperCase()}${desc.slice(1)}${!i.usable && i.why ? ` [${i.why}]` : ''}`.trim();
       } catch (e) { /* unknown id: fall through */ }
     }
-    if (it.id === 'attack' && u) return `Atacar (Alcance ${weaponRange(u)}): ataque com a arma equipada.`;
+    if ((it.id === 'attack' || it.id === 'quickattack') && u) return `Atacar (Alcance ${weaponRange(u)}): ataque com a arma equipada.`;
     return CMD_HELP[it.id] || '';
   }
   // R15 (review15 P12): a confirm the field refuses (Enter on a tile outside the blue / red field) used to do nothing
@@ -437,7 +437,7 @@ export class UI {
     // by having move/act/wait and no mp rows / Back — are merged to the canonical set; ability
     // submenus stay the caller's list verbatim. The callback contract is unchanged: injected rows
     // carry their canonical ids, which player.decide() already handles.
-    const BASE = [['move', "Mover"], ['act', "Agir"], ['wait', "Esperar"], ['status', "Estado"], ['auto', "Batalha automática"]];
+    const BASE = [['move', "Mover"], ...(items.some((i) => i.id === 'quickattack') ? [['quickattack', 'Atacar']] : []), ['act', "Agir"], ['wait', "Esperar"], ['status', "Estado"], ['auto', "Batalha automática"]];
     const isAct = items.some((i) => i.mp != null || i.id === 'back');
     if (!isAct && items.some((i) => i.id === 'move' || i.id === 'act' || i.id === 'wait')) {
       const byId = new Map(items.map((i) => [i.id, i]));
@@ -446,13 +446,13 @@ export class UI {
     }
     this.menuItems = items; this.menuSel = Math.max(0, items.findIndex((i) => i.enabled !== false)); this.onPick = onPick;
     // after a move the useful next command is Act, not Undo Move (which the old default put under Enter)
-    if (items[0]?.id === 'undo') { const ai = items.findIndex((i) => i.id === 'act' && i.enabled !== false); if (ai >= 0) this.menuSel = ai; }
+    if (items[0]?.id === 'undo') { let ai = items.findIndex((i) => i.id === 'quickattack' && i.enabled !== false); if (ai < 0) ai = items.findIndex((i) => i.id === 'act' && i.enabled !== false); if (ai >= 0) this.menuSel = ai; }
     if (opts.selId != null) { const si = items.findIndex((i) => i.id === opts.selId && i.enabled !== false && i.id !== 'undo'); if (si >= 0) this.menuSel = si; }
     this.onMenuSel = opts.onSel || null;
     this.menuTitle = opts.title || this.titleFor(items, isAct);
     m.innerHTML = `<div class="tab">${esc(this.menuTitle)}</div>` + items.map((it, i) => `<div class="item ${it.enabled === false ? 'dim' : ''} ${i === this.menuSel ? 'sel' : ''}" data-i="${i}">${esc(it.label)}${it.mp ? `<span class="mp">${it.mp} Mp</span>` : ''}</div>`).join('');
     m.style.minWidth = `${Math.max(132, 10 * this.menuTitle.length + 34)}px`; // a long skillset plaque ("Black Magicks") wrapped onto the first row
-    m.querySelectorAll('.item').forEach((el) => { el.onmouseenter = () => this.menuMove(+el.dataset.i - this.menuSel); el.onclick = () => this.menuConfirm(); });
+    m.querySelectorAll('.item').forEach((el) => { el.onmouseenter = () => this.menuMove(+el.dataset.i - this.menuSel); el.onclick = () => { const i = +el.dataset.i; if (!this.menuItems || this.menuItems[i]?.enabled === false) return; this.menuMove(i - this.menuSel); this.menuConfirm(); }; });
     m.classList.remove('show'); void m.offsetWidth; m.classList.add('show'); // restart the ease-in
     if (this.guide) { this._menuHelp = this.helpFor(items[this.menuSel]); this.renderGuide(); }
     try { this.onMenuSel?.(items[this.menuSel]); } catch (e) { console.warn('menu onSel', e); }
