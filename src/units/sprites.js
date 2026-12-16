@@ -520,7 +520,8 @@ function makeShadowMaterial() {
 const clamp = THREE.MathUtils.clamp;
 const easeOutC = (k) => 1 - Math.pow(1 - k, 3);
 // Global kill switch for occlusion silhouettes (?ghost=off, or a cinematic that wants the clean diorama).
-let SILHOUETTES = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ghost') === 'off' ? false : true;
+// Keep houses clean: the legacy x-ray unit silhouettes are diagnostic opt-in only.
+let SILHOUETTES = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ghost') === 'on';
 export function setSilhouettesEnabled(on) { SILHOUETTES = !!on; }
 export function silhouettesEnabled() { return SILHOUETTES; }
 // Facing: 0=+z, 1=+x, 2=-z, 3=-x (rules.facingFrom). The camera yaw decides which row is shown and whether to mirror.

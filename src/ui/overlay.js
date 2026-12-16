@@ -138,9 +138,7 @@ export class TileOverlay {
       // wash kinds carry the split-alpha texture at op+0.60 (see drawField); plates keep solid alpha.
       const wash = k === 'move' || k === 'target' || k === 'area' || k === 'charge' || k === 'threat' || k === 'strike';
       this.mats[k] = { a: this.mat(d.a, wash ? d.op + 0.60 : d.op, wash ? this.fieldTex : this.plateTex), edge: this.mat(d.edge, 0.95, this.edgeTex) };
-      // X-ray outline: the same boundary strip drawn without a depth test at low alpha, so a field that falls behind
-      // a roof or a cliff still shows WHERE it is (the tile itself stays depth-tested and honest about occlusion).
-      if (wash) { const x = this.mat(d.edge, 0.3, this.edgeTex); x.depthTest = false; this.mats[k].xray = x; }
+        // Stable rendering: do not draw range edges through roofs, walls or cliffs.
     }
     // OPTIONS (Display > Team Colours): move / target / area / threat / strike take the palette's hues, live.
     this.opBoost = 0; this.applyPalette(); onPrefs(() => this.applyPalette());
@@ -151,11 +149,11 @@ export class TileOverlay {
     const cm = new THREE.Mesh(this.geo, this.mats.cursor.a); cm.renderOrder = 4; this.cursor.add(cm);
     for (let i = 0; i < 4; i++) { const e = new THREE.Mesh(this.edgeGeo, this.mats.cursor.edge); e.rotation.y = i * Math.PI / 2; e.renderOrder = 4; this.cursor.add(e); }
     this.markerTex = canvasTexture(128, 192, drawMarker);
-    this.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.markerTex, transparent: true, toneMapped: false, depthTest: false, depthWrite: false })); this.marker.scale.set(0.8, 1.2, 1); this.marker.renderOrder = 60; this.marker.center.set(0.5, 0);
+    this.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.markerTex, transparent: true, toneMapped: false, depthTest: true, depthWrite: false })); this.marker.scale.set(0.8, 1.2, 1); this.marker.renderOrder = 60; this.marker.center.set(0.5, 0);
     this.cursor.add(this.marker); scene.add(this.cursor);
     // active-unit "AT" tag
     this.tagTex = canvasTexture(192, 96, (g, w, h) => drawTag(g, w, h, 'AT'));
-    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tagTex, transparent: true, toneMapped: false, depthTest: false, depthWrite: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.renderOrder = 61; this.tag.visible = false; scene.add(this.tag);
+    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tagTex, transparent: true, toneMapped: false, depthTest: true, depthWrite: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.renderOrder = 61; this.tag.visible = false; scene.add(this.tag);
     document.fonts?.ready.then(() => { drawTag(this.tagTex.image.getContext('2d'), 192, 96, 'AT'); this.tagTex.needsUpdate = true; });
     this.t = 0; this.activeTile = null;
     // Pending charges live in their own group: clear() is called on every menu step and must not wipe them.
@@ -165,13 +163,13 @@ export class TileOverlay {
     this.arrowTex = canvasTexture(64, 64, drawArrow);
     this.facingGroup = new THREE.Group(); this.facingGroup.visible = false; scene.add(this.facingGroup);
     this.arrows = [0, 1, 2, 3].map((f) => {
-      const m = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: this.arrowTex, color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      const m = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ map: this.arrowTex, color: 0xffffff, transparent: true, depthTest: true, depthWrite: false, toneMapped: false }));
       m.renderOrder = 62; m.scale.set(0.62, 1, 0.62); this.facingGroup.add(m); return m;
     });
   }
   applyPalette() {
     const p = palette(); this.opBoost = p.op || 0;
-    for (const [k, [a, edge]] of Object.entries(p.fields)) { const m = this.mats[k]; if (!m) continue; m.a.color.setHex(a); m.edge.color.setHex(edge); m.xray?.color.setHex(edge); }
+    for (const [k, [a, edge]] of Object.entries(p.fields)) { const m = this.mats[k]; if (!m) continue; m.a.color.setHex(a); m.edge.color.setHex(edge); }
   }
   // facing: 0 = +z, 1 = +x, 2 = -z, 3 = -x (rules.facingFrom). f == null hides the arrows.
   showFacing(x, z, f, lift = 0) {
@@ -190,15 +188,15 @@ export class TileOverlay {
     for (const o of this.chargeGroup.children) if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); }
     this.chargeGroup.clear(); const m = this.mats.charge;
     for (const c of list) {
-      const set = new Set(c.tiles.map((t) => `${t.x},${t.z}`));
+      const set = new Set(c.tiles.filter((t) => this.validTile(t.x, t.z)).map((t) => `${t.x},${t.z}`));
       for (const t of c.tiles) {
-        if (!this.map.at(t.x, t.z)) continue;
+        if (!this.validTile(t.x, t.z)) continue;
         const fill = new THREE.Mesh(this.geo, m.a); fill.renderOrder = 3; this.place(fill, t.x, t.z, 0.025); this.chargeGroup.add(fill);
         [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dz], i) => { if (set.has(`${t.x + dx},${t.z + dz}`)) return; const e = new THREE.Mesh(this.edgeGeo, m.edge); e.rotation.y = -i * Math.PI / 2; e.renderOrder = 4; this.place(e, t.x, t.z, 0.03); this.chargeGroup.add(e); });
       }
-      const a = c.target || c.tiles[0]; if (!a || !this.map.at(a.x, a.z)) continue;
+      const a = c.target || c.tiles[0]; if (!a || !this.validTile(a.x, a.z)) continue;
       const tex = canvasTexture(96, 64, (g, w, h) => drawTag(g, w, h, String(Math.max(0, c.left))));
-      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, toneMapped: false, depthTest: false, depthWrite: false, color: 0xe6d0ff }));
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, toneMapped: false, depthTest: true, depthWrite: false, color: 0xe6d0ff }));
       tag.scale.set(0.5, 0.34, 1); tag.renderOrder = 59; tag.position.set(a.x + 0.5, this.map.at(a.x, a.z).h * HSTEP + 0.55, a.z + 0.5); this.chargeGroup.add(tag);
     }
   }
@@ -210,6 +208,7 @@ export class TileOverlay {
   // halo washing a unit torso' — one bug, one cause. Fields are lifted 0.03-0.04 above the surface and
   // transparently depth-tested; that is enough to beat z-fighting without lying about occlusion.
   mat(color, opacity, map = null) { return new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity, depthWrite: false, toneMapped: false }); }
+  validTile(x, z) { if (!Number.isInteger(x) || !Number.isInteger(z)) return false; const t = this.map.at(x, z); return !!t && !t.void && Number.isFinite(t.h); }
   place(mesh, x, z, lift = 0.03) { mesh.position.set(x + 0.5, this.map.at(x, z).h * HSTEP + lift, z + 0.5); }
   clear() { this.group.clear(); this.activeTile = null; this.tag.visible = false; }
   // R15 wow #4: the threat heatmap (player.js, V). Its own group, like the charges, so clear() on every menu step keeps
@@ -221,15 +220,15 @@ export class TileOverlay {
   }
   // R15: a refused confirm (player.js pickTile outside the field) flashes that tile red for a beat.
   flashBad(x, z) {
-    if (!this.map.at(x, z)) return;
+    if (!this.validTile(x, z)) return;
     if (!this.badGroup) { this.badGroup = new THREE.Group(); this.badGroup.name = 'overlay-bad'; this.scene.add(this.badGroup); }
     this.badGroup.clear(); this.show([{ x, z }], 'target', this.badGroup); this.badGroup.visible = true;
     clearTimeout(this._badT); let n = 0; const blink = () => { n++; this.badGroup.visible = n % 2 === 0; if (n < 5) this._badT = setTimeout(blink, 90); else this.badGroup.clear(); }; this._badT = setTimeout(blink, 90);
   }
   show(tiles, kind, group = this.group) {
-    const m = this.mats[kind] || this.mats.move; const set = new Set(tiles.map((t) => `${t.x},${t.z}`));
+    const m = this.mats[kind] || this.mats.move; const set = new Set(tiles.filter((t) => this.validTile(t.x, t.z)).map((t) => `${t.x},${t.z}`));
     for (const t of tiles) {
-      if (!this.map.at(t.x, t.z)) continue;
+      if (!this.validTile(t.x, t.z)) continue;
       // ROUND-6 compositing order (all transparent pass, all BELOW the contact shadow's renderOrder 5):
       //   water renders at 2 -> fills at 3 compose AFTER the water surface ('composite after water');
       //   boundary strips and the active plate at 4; the cursor group also runs at 4 (Integration:
@@ -239,9 +238,9 @@ export class TileOverlay {
       // boundary strips only on edges whose neighbour is outside the field → one crisp outline around the whole region
       const nb = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // matches rotation.y = i·90°: -z, +x, +z, -x
       nb.forEach(([dx, dz], i) => { if (set.has(`${t.x + dx},${t.z + dz}`)) return; const e = new THREE.Mesh(this.edgeGeo, m.edge); e.rotation.y = -i * Math.PI / 2; e.renderOrder = 4; this.place(e, t.x, t.z, 0.035); group.add(e);
-        if (m.xray) { const xr = new THREE.Mesh(this.edgeGeo, m.xray); xr.rotation.y = e.rotation.y; xr.renderOrder = 57; this.place(xr, t.x, t.z, 0.035); group.add(xr); } });
+ });
     }
-    if (kind === 'active' && tiles.length) { this.activeTile = { x: tiles[0].x, z: tiles[0].z }; this.tag.visible = true; this.placeTag(); }
+    if (kind === 'active' && tiles.length && this.validTile(tiles[0].x, tiles[0].z)) { this.activeTile = { x: tiles[0].x, z: tiles[0].z }; this.tag.visible = true; this.placeTag(); }
   }
   showMove(tiles) { this.show(tiles, 'move'); }
   showTarget(tiles) { this.show(tiles, 'target'); }
@@ -252,7 +251,7 @@ export class TileOverlay {
   // 1.09 tall now, so it floated ~1.5 units above every head (and far above empty tiles), reading as detached from
   // the tile it points at. It now sits just above the head of whoever stands there, and low over an empty tile.
   setCursor(x, z) {
-    if (x == null) { this.cursor.visible = false; return; } this.cursor.visible = true; this.place(this.cursor, x, z, 0.04);
+    if (x == null || z == null || !this.validTile(x, z)) { this.cursor.visible = false; this.cursorTile = null; return; } this.cursor.visible = true; this.place(this.cursor, x, z, 0.04);
     const b = window.__GAME__?.battle; const u = b?.units?.find((v) => !v.removed && !v.airborne && v.x === x && v.z === z); const s = u && b.spriteOf?.(u);
     // R15 (review15 P12): heightUnits is the sprite's height BUDGET, not its head: the blade tip still hung ~0.4 above the
     // crown (~60 px at battle zoom) and read as pointing at the empty tile behind. The tip now touches the head.

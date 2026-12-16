@@ -65,7 +65,11 @@ const props = await propsP; scene.add(props); mark('propsBuilt');
 // per-prop meshes (hidden) for anything that reads it; ?batch=off draws those instead.
 const propsBatch = q.get('batch') !== 'off' ? batchProps(props) : null; if (propsBatch) scene.add(propsBatch);
 // R9 cutaway: prop colour materials get the shader cut (src/render/cutaway.js); shadow/depth passes are untouched.
-const cutaway = createCutaway({ enabled: q.get('cut') !== 'off' }); patchProps(props, propsBatch);
+// Stable scenery by default: cursor/actor/field focus must never discard building fragments.
+// The legacy cutaway is available only when explicitly requested for diagnostics.
+const useCutaway = q.get('cut') === 'on';
+const cutaway = createCutaway({ enabled: useCutaway });
+if (useCutaway) patchProps(props, propsBatch);
 precompile(props); if (propsBatch) precompile(propsBatch); mark('props');
 const battle = new Battle({ map: MAP, scene, camera, vfx, ui, overlay });
 vfx.attach?.(battle); // CRITIQUE_R2 integration bug 1: without this fx_ko/fx_raise/fx_charge never play
