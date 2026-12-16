@@ -87,7 +87,6 @@ const FRAG_TEST = [
   '    vec3 axX = vec3(viewMatrix[0][0], viewMatrix[0][1], viewMatrix[0][2]);',
   '    vec3 axZ = vec3(viewMatrix[2][0], viewMatrix[2][1], viewMatrix[2][2]);',
   '    bool cBox = vCutTop.y > 0.5;',
-  '    bool cSolidHouse = vCutTop.y < -0.5;',
   // R20 (review19 P5: a target standing IN a shrub): billboards (bushes, trees, barrels) open when they stand anywhere
   // in front of the focus's centre (a bush on the unit's own tile, a hand's breadth nearer the lens, counts) and when they
   // reach a fifth of the body up the screen (a bush that buried a hound's head never reached the old half-body line)
@@ -96,7 +95,7 @@ const FRAG_TEST = [
   '    bool cutIt = false;',
   '    for (int ci = 0; ci < ' + MAX_FOCI + '; ci++) {',
   '      vec4 A = uCutA[ci]; vec4 B = uCutB[ci];',
-  '      if (cSolidHouse || A.w < 0.002) continue;',
+  '      if (A.w < 0.002) continue;',
   '      float feet = B.z;',
   '      if (vCutWorld.y < feet + 0.02) continue;',
   '      vec2 c = vCutWorld.xz; vec2 hs = vec2(0.0); float top = vCutWorld.y;',
@@ -139,7 +138,7 @@ function patchMaterial(m) {
   patched.add(m);
   const prevKey = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = inject;
-  m.customProgramCacheKey = () => 'cutaway-v4|' + prevKey();
+  m.customProgramCacheKey = () => 'cutaway-v3|' + prevKey();
   m.needsUpdate = true;
 }
 
@@ -153,7 +152,7 @@ const _bx = new THREE.Box3(), _v = new THREE.Vector3(), _m4 = new THREE.Matrix4(
 export const propRecords = [];   // [{ group, box: {cx, cz, hx, hz, top}, parts: [mesh] }] -- also read by the ghosts
 function boxAttrs(n, b) {
   const A = new Float32Array(n * 4), T = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) { A[i * 4] = b.cx; A[i * 4 + 1] = b.cz; A[i * 4 + 2] = b.hx; A[i * 4 + 3] = b.hz; T[i * 2] = b.top; T[i * 2 + 1] = b.solidHouse ? -1 : 1; }
+  for (let i = 0; i < n; i++) { A[i * 4] = b.cx; A[i * 4 + 1] = b.cz; A[i * 4 + 2] = b.hx; A[i * 4 + 3] = b.hz; T[i * 2] = b.top; T[i * 2 + 1] = 1; }
   return [A, T];
 }
 function stampProps(props, batch) {
@@ -171,7 +170,7 @@ function stampProps(props, batch) {
     if (!all.length) continue;
     _bx.makeEmpty(); for (const o of all) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); _bx.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
     if (_bx.isEmpty()) continue;
-    const b = { cx: (_bx.min.x + _bx.max.x) / 2, cz: (_bx.min.z + _bx.max.z) / 2, hx: (_bx.max.x - _bx.min.x) / 2, hz: (_bx.max.z - _bx.min.z) / 2, top: _bx.max.y, bottom: _bx.min.y, solidHouse: g.userData.prop?.type === 'house' };
+    const b = { cx: (_bx.min.x + _bx.max.x) / 2, cz: (_bx.min.z + _bx.max.z) / 2, hx: (_bx.max.x - _bx.min.x) / 2, hz: (_bx.max.z - _bx.min.z) / 2, top: _bx.max.y, bottom: _bx.min.y };
     const rec = { group: g, box: b, parts };
     propRecords.push(rec);
     for (const o of all) {
@@ -195,7 +194,7 @@ function stampProps(props, batch) {
       _v.fromBufferAttribute(pa, 0).applyMatrix4(o.matrixWorld);
       if (Math.abs(_v.x - P.getX(k)) + Math.abs(_v.y - P.getY(k)) + Math.abs(_v.z - P.getZ(k)) > 1e-3) continue;
       const r = recOf.get(o);
-      if (r) { const b = r.box; for (let i = k; i < k + pa.count; i++) { A[i * 4] = b.cx; A[i * 4 + 1] = b.cz; A[i * 4 + 2] = b.hx; A[i * 4 + 3] = b.hz; T[i * 2] = b.top; T[i * 2 + 1] = b.solidHouse ? -1 : 1; } }
+      if (r) { const b = r.box; for (let i = k; i < k + pa.count; i++) { A[i * 4] = b.cx; A[i * 4 + 1] = b.cz; A[i * 4 + 2] = b.hx; A[i * 4 + 3] = b.hz; T[i * 2] = b.top; T[i * 2 + 1] = 1; } }
       k += pa.count;
     }
     m.geometry.setAttribute('aCutBox', new THREE.BufferAttribute(A, 4)); m.geometry.setAttribute('aCutTop', new THREE.BufferAttribute(T, 2));
@@ -218,8 +217,6 @@ export function patchProps(props, batch, ...more) {
 // view: camera.matrixWorldInverse. Strength threshold 0.5: a half-swept section counts as open.
 const _fv = new THREE.Vector3(), _cv = new THREE.Vector3(), _pv = new THREE.Vector3();
 export function cutHides(px, py, pz, box, view) {
-  // Solid houses remain occluders so the existing unit ghost pass reveals hidden characters.
-  if (box?.solidHouse) return false;
   const e = view.elements;
   const axXx = e[0], axXy = e[1], axZx = e[8], axZy = e[9], upY = e[5];
   for (let i = 0; i < MAX_FOCI; i++) {
@@ -358,7 +355,7 @@ export function unitFocus(battle, u, key, scale = 1) {
   // the body's own half-width plus a hand's breadth (0.4 x height, at least 0.55), not a flat 1.05 -- with the prop's
   // screen half-extent added in the shader, 1.05 opened any house whose EDGE came within a tile of the unit's centre,
   // i.e. houses that hid nothing. A prop now opens only when its box actually crosses the silhouette.
-  const f = focusObj(key); f.pos.set(p.x, p.y + h * 0.5, p.z); f.rx = Math.max(0.55, h * 0.4) * scale; f.ry = (h * 0.5 + 0.55) * scale; f.feet = p.y - 0.02; f.depth = 3.6 + h; return f;
+  const f = focusObj(key); f.pos.set(p.x, p.y + h * 0.5, p.z); f.rx = Math.max(0.48, h * 0.32) * scale; f.ry = (h * 0.44 + 0.42) * scale; f.feet = p.y - 0.02; f.depth = 3.2 + h; return f;
 }
 export function tileFocus(pos, key, scale = 1) {
   // a tile (cursor / selected target): centre lifted so a unit standing on it is inside, ellipse wide enough to

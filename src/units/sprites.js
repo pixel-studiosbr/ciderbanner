@@ -165,7 +165,7 @@ const FRAG_SAMPLE = /* glsl */`
     // ink/azure stair-steps of the two plies read as a jaggy debug outline (crop: shots/visual/r7/crops/
     // units_fire_close.png). A unit that big needs no team badge -- the genre marks none -- so the ply fades fully to
     // ink below tpp ~0.55 and is full team colour from ~0.95 (mid/wide, where the figure is small).
-    vec3 teamCol = mix(uRim, uRim2, smoothstep(0.52, 0.95, tpp));
+    vec3 teamCol = mix(uRim, uRim2, smoothstep(0.68, 1.18, tpp));
     float n1 = 0.0, n2 = 0.0;
     for (int i = 0; i < 8; i++) {
       vec2 d = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0)
@@ -190,7 +190,7 @@ const FRAG_SAMPLE = /* glsl */`
       vec2 d = i == 0 ? vec2(1.0, 0.0) : i == 1 ? vec2(-1.0, 0.0) : i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
       mn = min(mn, textureGrad(map, clamp(uvAA + d * o0, lo, hi), ddx, ddy).a);
     }
-    if (mn < 0.30) { sampledDiffuseColor = vec4(mix(uRim, uRim2, smoothstep(0.52, 0.95, tpp)), 1.0); rimHit = 1.0; }
+    if (mn < 0.30) { sampledDiffuseColor = vec4(mix(uRim, uRim2, smoothstep(0.68, 1.18, tpp)), 1.0); rimHit = 1.0; }
   }
   diffuseColor *= sampledDiffuseColor;
   // the genre draws its units at full paint brightness while the map is shaded, so the cast always sits on top of the
@@ -262,10 +262,10 @@ function makeMaterial(texture, tpScale = 1) {
   // inner ply ~sRGB #16171f ink, outer ply ~sRGB #363a44 half-ink.
   const u = {
     uFrame: { value: new THREE.Vector4(0, 0, 1, 1) }, uFlash: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) },
-    uRim: { value: new THREE.Vector3(0.0075, 0.0080, 0.0125) }, uRim2: { value: new THREE.Vector3(0.0330, 0.0360, 0.0480) },
+    uRim: { value: new THREE.Vector3(0.030, 0.028, 0.038) }, uRim2: { value: new THREE.Vector3(0.080, 0.086, 0.108) },
     // uRimW = (tpp gate, inner ink px, interior team px, outer team px); 99 on the gate keeps the edge OFF until
     // setTeam() arms it (a unit with no team gets no marking).
-    uRimW: { value: new THREE.Vector4(99.0, 0.50, 0.0, 0.85) },
+    uRimW: { value: new THREE.Vector4(99.0, 0.38, 0.0, 0.42) },
     // Round 5, SECOND pass — full rollback of this morning's lift bump. probe2 measured the lit-side cast at
     // on-screen med 206-221 (reference band ceiling: 184) and the map critics independently called the bodies
     // 'blown white / clipped-looking, little internal detail' on every r6/r2 preset. The premise for the bump
@@ -336,7 +336,7 @@ export const TEAM_RIM = { A: 0x4787c9, B: 0xc0452f };
 // (src/ui/prefs.js; its 'default' entry is exactly the pair above), and live units re-arm their rims and ghosts. ----
 { const apply = () => { const p = palette(); TEAM_RIM.A = p.teamA; TEAM_RIM.B = p.teamB; };
   apply(); onPrefs(() => { apply(); for (const s of globalThis.window?.__GAME__?.battle?.sprites?.values?.() || []) if (s.team) s.setTeam(s.team); }); }
-const RIM_MIX = 0.25;                // how far the ghost edge ply is pulled toward white: at 0.32 the crop
+const RIM_MIX = 0.14;                // how far the ghost edge ply is pulled toward white: at 0.32 the crop
                                      // review still called it 'white outline symbols'; 0.25 keeps the ply
                                      // recognisably TEAM-coloured, which now carries the whole team read for
                                      // occluded units (the fill is neutral since the final round-5 pass).
@@ -349,10 +349,10 @@ const RIM_MIX = 0.25;                // how far the ghost edge ply is pulled tow
 //     is hidden, ramping to full at 60 %, and non-focus units run at ~60 % of a focus unit's strength;
 //   * big bodies ghost only their upper part (head and shoulders) with a soft bottom edge, so a monster behind a
 //     roof can never paint a wing-span-sized shape over the board.
-const RIM_PX = 1.0;                  // edge ply width in SCREEN pixels
-const RIM_ALPHA = 0.78;              // rim alpha at full strength
-const FILL_ALPHA = 0.10;             // fill wash alpha at full strength
-const GHOST_FILL_K = 0.70;           // fill = TEAM_RIM x this (linear)
+const RIM_PX = 0.85;                  // edge ply width in SCREEN pixels
+const RIM_ALPHA = 0.62;              // rim alpha at full strength
+const FILL_ALPHA = 0.05;             // fill wash alpha at full strength
+const GHOST_FILL_K = 0.52;           // fill = TEAM_RIM x this (linear)
 // Depth margin, in view units, added ON TOP of the sprite's own ground bias -- i.e. how much nearer than the unit an
 // occluder has to be before it counts as "in the way". The failure it exists for is the ADJACENT-TILE TERRACE LIP:
 // with no margin, a ninja standing in the clear threw a detached red flag (his trailing scarf) and a red blob (his
@@ -520,8 +520,7 @@ function makeShadowMaterial() {
 const clamp = THREE.MathUtils.clamp;
 const easeOutC = (k) => 1 - Math.pow(1 - k, 3);
 // Global kill switch for occlusion silhouettes (?ghost=off, or a cinematic that wants the clean diorama).
-// Keep houses clean: the legacy x-ray unit silhouettes are diagnostic opt-in only.
-let SILHOUETTES = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ghost') === 'on';
+let SILHOUETTES = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ghost') === 'off' ? false : true;
 export function setSilhouettesEnabled(on) { SILHOUETTES = !!on; }
 export function silhouettesEnabled() { return SILHOUETTES; }
 // Facing: 0=+z, 1=+x, 2=-z, 3=-x (rules.facingFrom). The camera yaw decides which row is shown and whether to mirror.
@@ -632,7 +631,7 @@ export class UnitSprite {
   setTeam(team) {
     this.team = team; const hex = TEAM_SILHOUETTE[team];
     this.ghostOn = hex !== undefined;
-    if (!this.ghostOn) { this.u.uRimW.value.set(99.0, 0.50, 0.0, 0.85); return; }
+    if (!this.ghostOn) { this.u.uRimW.value.set(99.0, 0.38, 0.0, 0.42); return; }
     // R7: the dithered fill carries the team HUE (a dimmed TEAM_RIM); half its pixels are the roof, so the
     // checker reads as a tinted glass cut-out, not the old neutral-grey card.
     this.gu.uGhost.value.setHex(TEAM_RIM[team]).multiplyScalar(GHOST_FILL_K);
@@ -646,7 +645,7 @@ export class UnitSprite {
     // z = the R6 interior band (body-side team px); w = the exterior team ply.
     const tc = new THREE.Color(TEAM_RIM[team]);
     this.u.uRim2.value.set(tc.r, tc.g, tc.b);
-    this.u.uRimW.value.set(0.45, 0.50, 0.65, 0.85);
+    this.u.uRimW.value.set(0.58, 0.38, 0.0, 0.42);
   }
   /** Kill switch for the effect on this unit (debug / a mode that wants the clean diorama). */
   setSilhouette(on) { this.ghostOn = !!on && TEAM_SILHOUETTE[this.team] !== undefined; }
