@@ -14,7 +14,8 @@ import { PlayerController } from '../game/player.js';
 import { HSTEP } from '../core/config.js';
 import { createPipeline } from '../render/pipeline.js';
 import { buildLighting } from '../render/lighting.js';
-import { createCutaway, patchProps, unitFocus, tileFocus, fieldFocus } from '../render/cutaway.js';
+import { createCutaway, unitFocus, tileFocus, fieldFocus } from '../render/cutaway.js';
+import { createHouseFade } from '../render/housefade.js';
 import { preloadAtlases } from '../units/sprites.js';
 import { spriteFor } from '../units/roster.js';
 import { CLASSES } from '../game/data.js';
@@ -65,7 +66,11 @@ const props = await propsP; scene.add(props); mark('propsBuilt');
 // per-prop meshes (hidden) for anything that reads it; ?batch=off draws those instead.
 const propsBatch = q.get('batch') !== 'off' ? batchProps(props) : null; if (propsBatch) scene.add(propsBatch);
 // R9 cutaway: prop colour materials get the shader cut (src/render/cutaway.js); shadow/depth passes are untouched.
-const cutaway = createCutaway({ enabled: q.get('cut') !== 'off' }); patchProps(props, propsBatch);
+// Stable scenery by default: cursor/actor/field focus must never discard building fragments.
+// The legacy cutaway is available only when explicitly requested for diagnostics.
+// The former clipping shader is never installed. The legacy API remains inert for scene/capture hooks.
+const cutaway = createCutaway({ enabled: false });
+const houseFade = createHouseFade(props, { enabled: q.get('housefade') !== 'off' && q.get('cut') !== 'off' });
 precompile(props); if (propsBatch) precompile(propsBatch); mark('props');
 const battle = new Battle({ map: MAP, scene, camera, vfx, ui, overlay });
 vfx.attach?.(battle); // CRITIQUE_R2 integration bug 1: without this fx_ko/fx_raise/fx_charge never play
@@ -92,31 +97,16 @@ cutaway.setProvider(() => {
   const out = cutOut; out.length = 0;
   const id = document.getElementById('unit-card')?.dataset?.id;
   const act = (id && battle.units.find((u) => u.id === id && u.hp > 0)) || (battle.active && battle.active.hp > 0 ? battle.active : null);
-  if (act) out.push(unitFocus(battle, act, 'actor', 0.95));
-  // Smart house reveal: only open architecture for UNITS that matter. Pure tile hover and field-range
-  // previews used to trigger the same cutaway, so simply brushing the mouse over scenery could punch roofs.
-  // Keep the board intact unless a real unit is being read.
+  if (act) out.push(unitFocus(battle, act, 'actor'));
+  const fld = fieldFocus(overlay, act ? battle.spriteOf(act)?.root.position : null); if (fld) out.push(fld);
   if (overlay.cursor.visible) {
     const c = overlay.cursor.position; const u = cutUnitAt(Math.floor(c.x), Math.floor(c.z));
-    if (u && u !== act && u.hp > 0) out.push(unitFocus(battle, u, 'cursor', 0.95));
+    out.push(u && u !== act ? unitFocus(battle, u, 'cursor', 1.2) : tileFocus(c, 'cursor'));
   }
-  // Deployment: open only the actual allied units near the front line, not the whole field plate.
-  if (window.__CAMPAIGN__?.deploying) {
-    let n = 0;
-    for (const u of battle.units) {
-      if (u.team !== 'A' || u.hp <= 0 || u === act || n >= 3) continue;
-      const foc = unitFocus(battle, u, 'dep' + n, 0.90);
-      if (!out.some((f) => f.pos.distanceTo(foc.pos) < 0.3)) { out.push(foc); n++; }
-    }
-  }
+  // Deployment: the whole company is the subject, so open whatever stands in front of the deploy line.
+  if (window.__CAMPAIGN__?.deploying) { let n = 0; for (const u of battle.units) if (u.team === 'A' && u.hp > 0 && u !== act && n < 3 && !out.some((f) => f.pos.distanceTo(unitFocus(battle, u, 'dep' + n).pos) < 0.3)) out.push(unitFocus(battle, u, 'dep' + n++)); }
   const pr = window.__CINE__?.state?.pair;
-  if (pr) {
-    for (const [u, k] of [[pr.target, 'target'], [pr.actor, 'pairA']]) {
-      if (!u || u === act || u.hp <= 0) continue;
-      const foc = unitFocus(battle, u, k, 0.95);
-      if (!out.some((f) => f.pos.distanceTo(foc.pos) < 0.3)) out.push(foc);
-    }
-  }
+  if (pr) for (const [u, k] of [[pr.target, 'target'], [pr.actor, 'pairA']]) if (u && u !== act && u.hp > 0 && !out.some((f) => f.key === 'cursor' && f.pos.distanceTo(unitFocus(battle, u, k).pos) < 0.3)) out.push(unitFocus(battle, u, k));
   return out;
 });
 // R9 field keep-out: the camera's HUD-chrome search also counts highlighted move/target tiles behind a window, and
@@ -186,7 +176,7 @@ const updateBillboards = propsBatch?.userData.updateBillboards;
 // dt === 0 is the frozen/capture path (render(), fxStep, warm-up): battle.update() does not run there, so a preset or
 // ability camera that changed yaw would leave the unit cards edge-on (invisible, shadows still drawn) and on the
 // wrong facing row. Re-pose every unit sprite for the current yaw with a zero time step.
-function draw(dt) { cutaway.update(dt); const yaw = camera.yawNow; for (let i = 0; i < billboards.length; i++) billboards[i].rotation.y = yaw; if (!dt && typeof battle !== 'undefined' && battle?.sprites) for (const s of battle.sprites.values()) s.update(yaw, 0); if (updateBillboards) { camera.cam.updateMatrixWorld(); updateBillboards(yaw, camera.cam); } syncShadows(); pipeline.render(scene, camera.cam, dt); }
+function draw(dt) { cutaway.update(dt); const yaw = camera.yawNow; for (let i = 0; i < billboards.length; i++) billboards[i].rotation.y = yaw; if (!dt && typeof battle !== 'undefined' && battle?.sprites) for (const s of battle.sprites.values()) s.update(yaw, 0); if (updateBillboards) { camera.cam.updateMatrixWorld(); updateBillboards(yaw, camera.cam); } houseFade.update(camera.cam, battle, dt); syncShadows(); pipeline.render(scene, camera.cam, dt); }
 
 let last = performance.now(); let frozen = false;
 // dt cap stays 0.05 s: camera/vfx integrate real time themselves; raising this (tried 0.25) lets the battle clock
@@ -267,7 +257,7 @@ const presets = {
 // tools/shot.mjs, src/units/qa/units_check.mjs and the editor harness all gate on it, so it may only ever get
 // stricter, never looser.
 window.__GAME__ = {
-  ready: true, battle, camera, scene, renderer, pipeline, lighting, ui, vfx, overlay, MAP, player, cutaway,
+  ready: true, battle, camera, scene, renderer, pipeline, lighting, ui, vfx, overlay, MAP, player, cutaway, houseFade,
   applyPreset(n) { const v = presets[n] || presets.wide; camera.applyView({ ...v, focus: scenarioFocus || v.focus }); camera.snap(); cutaway.snap(); },
   settle(sec = 1) { camera.snap(); },
   freeze(v) { frozen = v; if (!v) last = performance.now(); },

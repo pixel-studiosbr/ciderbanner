@@ -1196,6 +1196,8 @@ export function batchProps(props) {
   props.updateMatrixWorld(true);
   const buckets = new Map();
   for (const g of props.children) for (const o of g.children) {
+    // Keep houses independent so fading one cannot affect a neighbouring building.
+    if (g.userData.prop?.type === 'house') continue;
     if (o.name !== 'merged' || !o.visible) continue;
     const mt = o.material, key = mt.uuid + (o.castShadow ? 'C' : 'c') + (o.receiveShadow ? 'R' : 'r') + (o.frustumCulled ? 'F' : 'f');
     let b = buckets.get(key);

@@ -520,7 +520,7 @@ function makeShadowMaterial() {
 const clamp = THREE.MathUtils.clamp;
 const easeOutC = (k) => 1 - Math.pow(1 - k, 3);
 // Global kill switch for occlusion silhouettes (?ghost=off, or a cinematic that wants the clean diorama).
-let SILHOUETTES = typeof location !== 'undefined' && new URLSearchParams(location.search).get('ghost') === 'off' ? false : true;
+let SILHOUETTES = false;
 export function setSilhouettesEnabled(on) { SILHOUETTES = !!on; }
 export function silhouettesEnabled() { return SILHOUETTES; }
 // Facing: 0=+z, 1=+x, 2=-z, 3=-x (rules.facingFrom). The camera yaw decides which row is shown and whether to mirror.
@@ -631,7 +631,7 @@ export class UnitSprite {
   setTeam(team) {
     this.team = team; const hex = TEAM_SILHOUETTE[team];
     this.ghostOn = hex !== undefined;
-    if (!this.ghostOn) { this.u.uRimW.value.set(99.0, 0.38, 0.0, 0.42); return; }
+    if (!this.ghostOn) { this.u.uRimW.value.set(99.0, 0.0, 0.0, 0.0); return; }
     // R7: the dithered fill carries the team HUE (a dimmed TEAM_RIM); half its pixels are the roof, so the
     // checker reads as a tinted glass cut-out, not the old neutral-grey card.
     this.gu.uGhost.value.setHex(TEAM_RIM[team]).multiplyScalar(GHOST_FILL_K);
@@ -645,7 +645,8 @@ export class UnitSprite {
     // z = the R6 interior band (body-side team px); w = the exterior team ply.
     const tc = new THREE.Color(TEAM_RIM[team]);
     this.u.uRim2.value.set(tc.r, tc.g, tc.b);
-    this.u.uRimW.value.set(0.58, 0.38, 0.0, 0.42);
+    // Use the original artwork edge only; no coloured screen-space dilation.
+    this.u.uRimW.value.set(99.0, 0.0, 0.0, 0.0);
   }
   /** Kill switch for the effect on this unit (debug / a mode that wants the clean diorama). */
   setSilhouette(on) { this.ghostOn = !!on && TEAM_SILHOUETTE[this.team] !== undefined; }
