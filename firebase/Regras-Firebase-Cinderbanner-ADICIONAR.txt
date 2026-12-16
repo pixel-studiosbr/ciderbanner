@@ -1,0 +1,31 @@
+// CINDERBANNER — adicionar dentro de match /databases/{database}/documents.
+// NÃO substitua as regras existentes. Estes caminhos literais não alteram os outros jogos.
+match /players/{uid}/achievementsV2/cinderbanner {
+  function cbOwner() { return request.auth != null && request.auth.uid == uid; }
+  function cbActive() { return cbOwner() && request.auth.token.email_verified == true && exists(/databases/$(database)/documents/players/$(uid)); }
+  function cbValid() {
+    let d = request.resource.data;
+    let ids = ["cinderbanner_01","cinderbanner_02","cinderbanner_03","cinderbanner_04","cinderbanner_05","cinderbanner_06","cinderbanner_07","cinderbanner_08","cinderbanner_09","cinderbanner_10","cinderbanner_11","cinderbanner_12","cinderbanner_13","cinderbanner_14","cinderbanner_15","cinderbanner_16","cinderbanner_17","cinderbanner_18","cinderbanner_19","cinderbanner_20","cinderbanner_21","cinderbanner_22","cinderbanner_23","cinderbanner_24","cinderbanner_25","cinderbanner_26","cinderbanner_27","cinderbanner_28","cinderbanner_29","cinderbanner_30","cinderbanner_31","cinderbanner_32","cinderbanner_33","cinderbanner_34","cinderbanner_35","cinderbanner_36","cinderbanner_37","cinderbanner_38","cinderbanner_39","cinderbanner_40"];
+    return d.size() > 0 && d.keys().hasOnly(ids) && d.values().hasOnly([true])
+      && (('cinderbanner_40' in d) == d.keys().hasAll(ids.removeAll(['cinderbanner_40'])));
+  }
+  allow get: if cbOwner() || (request.auth != null && get(/databases/$(database)/documents/players/$(uid)).data.visible == true);
+  allow create: if cbActive() && cbValid();
+  allow update: if cbActive() && cbValid() && request.resource.data.keys().hasAll(resource.data.keys());
+  allow delete: if cbOwner();
+}
+match /players/{uid}/history/cinderbanner {
+  function cbHistoryOwner() { return request.auth != null && request.auth.uid == uid; }
+  allow get, delete: if cbHistoryOwner();
+  allow create, update: if cbHistoryOwner() && request.auth.token.email_verified == true
+    && exists(/databases/$(database)/documents/players/$(uid))
+    && request.resource.data.keys().hasOnly(['lastPlayed']) && request.resource.data.lastPlayed == request.time;
+}
+match /pixelReleases/cinderbanner {
+  allow read: if true;
+  allow create, update: if request.auth != null && request.auth.token.email_verified == true
+    && request.resource.data.keys().hasOnly(['payload']) && request.resource.data.payload is string
+    && request.resource.data.payload.size() <= 100000
+    && hashing.sha256(request.resource.data.payload.toUtf8()).toHexString().lower() == 'bb287958a2ba57f5bc237d1f6d6688fba4a11e26fb96fbdab353f42592356311';
+  allow delete: if false;
+}

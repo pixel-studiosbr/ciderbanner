@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {medals,required,pixelId,release,payload,emptyProgress,evaluate,recordResult,resolveFlags} from '../src/pixel/medals.js';
+import {BATTLES} from '../src/campaign/data.js';
+import{createHash}from'node:crypto';import{readFileSync}from'node:fs';
+assert.equal(medals.length,40);assert.equal(new Set(medals.map(m=>m.id)).size,40);assert.equal(BATTLES.length,20);assert.equal(required.length,39);
+const base={cleared:{},roster:[{lvl:3,jobLv:{knight:1}}],hired:0,florins:1200};let p=evaluate(emptyProgress(),base);assert.equal(Object.keys(p.flags).length,0);
+const first={...base,cleared:{b1:1}};p=evaluate(p,first);assert.equal(p.flags.cinderbanner_01,true);
+const summary={units:{a:{team:'A',kills:10,dmg:500,heal:100,kos:0},b:{team:'B',kills:999,dmg:9999,heal:9999}}};
+p=recordResult(p,first,{outcome:'victory'},summary,'hard','x');assert.equal(p.totals.kills,10);assert.equal(p.totals.hard,1);assert.equal(p.flags.cinderbanner_14,true);assert.equal(p.flags.cinderbanner_18,true);assert.deepEqual(recordResult(p,first,{outcome:'victory'},summary,'hard','x'),p);assert.deepEqual(recordResult(p,first,{outcome:'defeat'},summary,'hard','y'),p);
+const complete={cleared:Object.fromEntries(BATTLES.map(b=>[b.id,1])),roster:[{lvl:15,jobLv:{knight:5}}],hired:3,florins:2500};p=recordResult(p,complete,{outcome:'victory'},{units:{a:{team:'A',kills:100,dmg:5000,heal:1000}}},'hard','y');assert.equal(Object.keys(p.flags).length,40);assert.equal(p.flags[pixelId],true);assert.equal(resolveFlags({[pixelId]:true})[pixelId],undefined);
+assert.equal(readFileSync(new URL('../firebase/Cinderbanner-pixelReleases-payload.txt',import.meta.url),'utf8'),payload);assert.ok(readFileSync(new URL('../firebase/Regras-Firebase-Cinderbanner-ADICIONAR.txt',import.meta.url),'utf8').includes(createHash('sha256').update(payload).digest('hex')));console.log('Pixel Medals: 40 IDs, 20 batalhas, progressão, deduplicação, derrota, medalha Pixel e hash OK.');

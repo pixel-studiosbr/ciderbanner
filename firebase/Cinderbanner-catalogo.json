@@ -1,0 +1,370 @@
+{
+  "name": "Cinderbanner",
+  "cover": -1,
+  "order": 11,
+  "medals": [
+    {
+      "id": "cinderbanner_01",
+      "rank": "bronze",
+      "name": "Vau do Wend",
+      "description": "Vença a batalha Vau do Wend.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_02",
+      "rank": "bronze",
+      "name": "Planícies de Marrow",
+      "description": "Vença a batalha Planícies de Marrow.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_03",
+      "rank": "bronze",
+      "name": "Antigo Aqueduto",
+      "description": "Vença a batalha Antigo Aqueduto.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_04",
+      "rank": "bronze",
+      "name": "Terraços de Lornhill",
+      "description": "Vença a batalha Terraços de Lornhill.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_05",
+      "rank": "bronze",
+      "name": "Pontes Gêmeas",
+      "description": "Vença a batalha Pontes Gêmeas.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_06",
+      "rank": "bronze",
+      "name": "Subida de Ravenscar",
+      "description": "Vença a batalha Subida de Ravenscar.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_07",
+      "rank": "bronze",
+      "name": "Dunas Saltglass",
+      "description": "Vença a batalha Dunas Saltglass.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_08",
+      "rank": "bronze",
+      "name": "Ruínas da Torre de Vigia",
+      "description": "Vença a batalha Ruínas da Torre de Vigia.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_09",
+      "rank": "bronze",
+      "name": "Passagem Greyspine",
+      "description": "Vença a batalha Passagem Greyspine.",
+      "rarity": "common",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_10",
+      "rank": "bronze",
+      "name": "Companhia em expansão",
+      "description": "Contrate um mercenário.",
+      "rarity": "common",
+      "category": "Companhia"
+    },
+    {
+      "id": "cinderbanner_11",
+      "rank": "bronze",
+      "name": "Veterano iniciante",
+      "description": "Alcance o nível 5 com um personagem.",
+      "rarity": "common",
+      "category": "Progressão"
+    },
+    {
+      "id": "cinderbanner_12",
+      "rank": "bronze",
+      "name": "Ofício aprendido",
+      "description": "Alcance o nível 3 de uma classe.",
+      "rarity": "common",
+      "category": "Progressão"
+    },
+    {
+      "id": "cinderbanner_13",
+      "rank": "bronze",
+      "name": "Três vitórias",
+      "description": "Vença três batalhas na mesma campanha, incluindo repetições.",
+      "rarity": "common",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_14",
+      "rank": "bronze",
+      "name": "Primeira dezena",
+      "description": "Derrote 10 inimigos em batalhas vencidas.",
+      "rarity": "common",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_15",
+      "rank": "bronze",
+      "name": "Mãos que curam",
+      "description": "Restaure 100 PV de aliados em batalhas vencidas.",
+      "rarity": "common",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_16",
+      "rank": "bronze",
+      "name": "Golpe de força",
+      "description": "Cause 500 pontos de dano em batalhas vencidas.",
+      "rarity": "common",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_17",
+      "rank": "bronze",
+      "name": "Tesouro da companhia",
+      "description": "Acumule 2.500 florins na companhia.",
+      "rarity": "common",
+      "category": "Companhia"
+    },
+    {
+      "id": "cinderbanner_18",
+      "rank": "bronze",
+      "name": "Todos de volta",
+      "description": "Vença uma batalha sem nenhum aliado ser derrubado.",
+      "rarity": "common",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_19",
+      "rank": "silver",
+      "name": "O Dízimo do Sino",
+      "description": "Vença a batalha O Dízimo do Sino.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_20",
+      "rank": "silver",
+      "name": "Estrada do Dízimo",
+      "description": "Vença a batalha Estrada do Dízimo.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_21",
+      "rank": "silver",
+      "name": "Túmulo Ashfall",
+      "description": "Vença a batalha Túmulo Ashfall.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_22",
+      "rank": "silver",
+      "name": "Fundição de Karsmoor",
+      "description": "Vença a batalha Fundição de Karsmoor.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_23",
+      "rank": "silver",
+      "name": "Estrada do Rei",
+      "description": "Vença a batalha Estrada do Rei.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_24",
+      "rank": "silver",
+      "name": "A Cripta",
+      "description": "Vença a batalha A Cripta.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_25",
+      "rank": "silver",
+      "name": "Caçada em Rimewood",
+      "description": "Vença a batalha Caçada em Rimewood.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_26",
+      "rank": "silver",
+      "name": "A Aposta de Varg",
+      "description": "Vença a batalha A Aposta de Varg.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_27",
+      "rank": "silver",
+      "name": "Espectros do Túmulo",
+      "description": "Vença a batalha Espectros do Túmulo.",
+      "rarity": "rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_28",
+      "rank": "silver",
+      "name": "Reforços contratados",
+      "description": "Contrate três mercenários na mesma campanha.",
+      "rarity": "rare",
+      "category": "Companhia"
+    },
+    {
+      "id": "cinderbanner_29",
+      "rank": "silver",
+      "name": "Veterano de guerra",
+      "description": "Alcance o nível 10 com um personagem.",
+      "rarity": "rare",
+      "category": "Progressão"
+    },
+    {
+      "id": "cinderbanner_30",
+      "rank": "silver",
+      "name": "Mestre de classe",
+      "description": "Alcance o nível 5 de uma classe.",
+      "rarity": "rare",
+      "category": "Progressão"
+    },
+    {
+      "id": "cinderbanner_31",
+      "rank": "silver",
+      "name": "Força implacável",
+      "description": "Derrote 50 inimigos em batalhas vencidas.",
+      "rarity": "rare",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_32",
+      "rank": "silver",
+      "name": "Guardião da vida",
+      "description": "Restaure 1.000 PV de aliados em batalhas vencidas.",
+      "rarity": "rare",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_33",
+      "rank": "gold",
+      "name": "Capela Afogada",
+      "description": "Vença a batalha Capela Afogada.",
+      "rarity": "ultra_rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_34",
+      "rank": "gold",
+      "name": "A Coroa Vazia",
+      "description": "Vença a batalha A Coroa Vazia.",
+      "rarity": "ultra_rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_35",
+      "rank": "gold",
+      "name": "Todas as bandeiras",
+      "description": "Vença as 20 batalhas da campanha, incluindo as secundárias.",
+      "rarity": "ultra_rare",
+      "category": "Campanha"
+    },
+    {
+      "id": "cinderbanner_36",
+      "rank": "gold",
+      "name": "Desafio aceito",
+      "description": "Vença uma batalha na dificuldade Difícil.",
+      "rarity": "ultra_rare",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_37",
+      "rank": "gold",
+      "name": "Herói consagrado",
+      "description": "Alcance o nível 15 com um personagem.",
+      "rarity": "ultra_rare",
+      "category": "Progressão"
+    },
+    {
+      "id": "cinderbanner_38",
+      "rank": "gold",
+      "name": "Fúria das cinzas",
+      "description": "Cause 5.000 pontos de dano em batalhas vencidas.",
+      "rarity": "ultra_rare",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_39",
+      "rank": "gold",
+      "name": "Lenda do campo",
+      "description": "Derrote 100 inimigos em batalhas vencidas.",
+      "rarity": "ultra_rare",
+      "category": "Combate"
+    },
+    {
+      "id": "cinderbanner_40",
+      "rank": "pixel",
+      "name": "Estandarte eterno",
+      "description": "Desbloqueie as outras 39 conquistas.",
+      "rarity": "legendary",
+      "category": "Pixel"
+    }
+  ],
+  "legacy": {},
+  "pixelId": "cinderbanner_40",
+  "required": [
+    "cinderbanner_01",
+    "cinderbanner_02",
+    "cinderbanner_03",
+    "cinderbanner_04",
+    "cinderbanner_05",
+    "cinderbanner_06",
+    "cinderbanner_07",
+    "cinderbanner_08",
+    "cinderbanner_09",
+    "cinderbanner_10",
+    "cinderbanner_11",
+    "cinderbanner_12",
+    "cinderbanner_13",
+    "cinderbanner_14",
+    "cinderbanner_15",
+    "cinderbanner_16",
+    "cinderbanner_17",
+    "cinderbanner_18",
+    "cinderbanner_19",
+    "cinderbanner_20",
+    "cinderbanner_21",
+    "cinderbanner_22",
+    "cinderbanner_23",
+    "cinderbanner_24",
+    "cinderbanner_25",
+    "cinderbanner_26",
+    "cinderbanner_27",
+    "cinderbanner_28",
+    "cinderbanner_29",
+    "cinderbanner_30",
+    "cinderbanner_31",
+    "cinderbanner_32",
+    "cinderbanner_33",
+    "cinderbanner_34",
+    "cinderbanner_35",
+    "cinderbanner_36",
+    "cinderbanner_37",
+    "cinderbanner_38",
+    "cinderbanner_39"
+  ]
+}

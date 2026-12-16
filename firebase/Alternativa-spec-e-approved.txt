@@ -1,0 +1,12 @@
+ALTERNATIVA se suas regras atuais usam as funções spec(game) e approved(game,payload):
+Na expressão ternária de spec(game), substitua apenas o último `: []` por `: game == 'cinderbanner' ? [LISTA] : []`, usando o caso completo abaixo:
+
+    game == 'cinderbanner' ? ["cinderbanner_01","cinderbanner_02","cinderbanner_03","cinderbanner_04","cinderbanner_05","cinderbanner_06","cinderbanner_07","cinderbanner_08","cinderbanner_09","cinderbanner_10","cinderbanner_11","cinderbanner_12","cinderbanner_13","cinderbanner_14","cinderbanner_15","cinderbanner_16","cinderbanner_17","cinderbanner_18","cinderbanner_19","cinderbanner_20","cinderbanner_21","cinderbanner_22","cinderbanner_23","cinderbanner_24","cinderbanner_25","cinderbanner_26","cinderbanner_27","cinderbanner_28","cinderbanner_29","cinderbanner_30","cinderbanner_31","cinderbanner_32","cinderbanner_33","cinderbanner_34","cinderbanner_35","cinderbanner_36","cinderbanner_37","cinderbanner_38","cinderbanner_39","cinderbanner_40"] :
+
+(preserve todos os casos existentes). known(game) precisa retornar true para cinderbanner; se já usa spec(game).size() > 0, não mude nada.
+
+Na função approved, acrescente uma condição OU, preservando todas as demais:
+
+    || (game == 'cinderbanner' && payload is string && payload.size() <= 100000 && hashing.sha256(payload.toUtf8()).toHexString().lower() == 'bb287958a2ba57f5bc237d1f6d6688fba4a11e26fb96fbdab353f42592356311')
+
+Use esta alternativa OU os blocos literais em Regras-Firebase-Cinderbanner-ADICIONAR.txt, não é necessário usar as duas.
