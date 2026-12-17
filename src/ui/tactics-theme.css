@@ -67,3 +67,39 @@ body .pixel-dialog .pixel-medal.earned {border-color:currentColor;}
 body .sg-say.above .sg-tail::after {border-top-color:#b9af92;}
 body .sg-say.below .sg-tail::after {border-bottom-color:#e9e2cd;}
 @media(prefers-reduced-motion:reduce){body .k-win .k-item{transition:none;}}
+
+/* Large-map camera commands, intentionally independent of the active battle action. */
+.tac-camera-tools{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(56px,calc(env(safe-area-inset-top) + 46px));display:flex;gap:4px;z-index:19;}
+.tac-camera-tools[hidden]{display:none;}
+.tac-camera-tools button{width:40px;height:40px;display:grid;place-items:center;border:1px solid #c5ad78;border-radius:3px;background:linear-gradient(#36445f,#18243b);color:#f7e8bb;box-shadow:0 2px 5px #0007;font:22px/1 system-ui;cursor:pointer;touch-action:manipulation;}
+.tac-camera-tools button:hover,.tac-camera-tools button:focus-visible{outline:1px solid #ffdf9b;background:#685736;}
+#turn-order .cap{min-width:90px;}
+@media(pointer:coarse) and (max-width:1000px){
+ .tac-camera-tools button{width:44px;height:44px;}
+ .tac-camera-tools{top:max(48px,calc(env(safe-area-inset-top) + 44px));right:8px;flex-wrap:wrap;max-width:96px;}
+ body #ui #menu.tactics-command{right:8px;bottom:8px;width:156px;padding-top:26px;}
+ body #ui #menu .item{height:36px;min-height:36px;font-size:15px;}
+ body #ui #menu .cmd-secondary .item{height:28px;min-height:28px;font-size:12px;}
+ body #ui #menu .cmd-rows{max-height:calc(100dvh - 88px);}
+ body #ui #unit-card{left:8px;bottom:8px;width:clamp(190px,31vw,300px);padding:8px;grid-template-columns:46px minmax(0,1fr);gap:5px;}
+ body #ui #unit-card .portrait{width:46px;height:46px;}
+ body #ui #unit-card .nm b{font-size:15px;}
+ body #ui #unit-card .job{font-size:12px;}
+ body #ui #unit-card .bf,body #ui #unit-card .job .top{display:none;}
+ body #ui #unit-card .srow{height:17px;}
+ body #ui #unit-card .srow .num{font-size:11px;}
+ body #ui #turn-order{top:8px;max-width:calc(100vw - 210px);}
+ body #ui #turn-order .slot{width:28px;}body #ui #turn-order .slot .pic{width:27px;height:27px;background-size:25px;}
+ body #ui #turn-order .slot span{font:10px/15px system-ui;height:15px;}
+ body #ui #turn-order .cap{min-width:60px;font-size:12px;}
+ body #ui #forecast{right:8px;bottom:65px;width:min(280px,42vw);grid-template-columns:1fr 42px;padding:8px;}
+ body #ui #forecast .portrait{width:42px;height:42px;}body #ui #forecast .tags{position:static;width:auto;grid-column:1/-1;display:flex;flex-wrap:wrap;flex-direction:row;}
+ body #ui #forecast .eff{position:static;grid-column:1/-1;white-space:normal;font-size:12px;}
+ body #ui #forecast .eff .big{font-size:15px;}body #ui #forecast .who{font-size:12px;}body #ui #forecast .srow .num{font-size:11px;}
+ body #ui #announce .keys,body #ui #announce kbd{display:none;}
+ body #ui #announce{top:60px;font-size:13px;max-width:65vw;white-space:normal;}
+}
+
+body #ui #menu.show{z-index:10;}
+body #ui:has(#menu.show.tactics-command) #forecast{visibility:hidden!important;pointer-events:none;}
+@media(pointer:coarse) and (max-width:700px){body #ui #turn-order .slot:nth-of-type(n+6){display:none;}body #ui #menu .cmd-key{display:none;}}

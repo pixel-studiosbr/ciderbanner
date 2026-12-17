@@ -7,6 +7,9 @@
 // Exits non-zero on any failure.
 import { Engine, CLASSES, PACKED_CLASSES, makeRng } from './rules.js';
 import { decide } from './ai.js';
+import { decideTeam } from './team-ai.js';
+import { TeamEngine } from './team-engine.js';
+import { expandBoard } from '../world/expanded-board.js';
 import { enemyOpts } from './progression.js';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
@@ -15,13 +18,14 @@ let MAP = null; try { MAP = (await import('../world/mapdata.js')).MAP; } catch (
 if (!MAP?.at) { const w = 12, d = 12; const tiles = []; for (let z = 0; z < d; z++) { const row = []; for (let x = 0; x < w; x++) row.push({ x, z, h: (x >= 4 && x <= 7 && z >= 4 && z <= 7) ? 4 : 0, t: 'g', water: false, walk: true }); tiles.push(row); }
   MAP = { w, d, tiles, at: (x, z) => (x >= 0 && z >= 0 && x < w && z < d ? tiles[z][x] : null), spawns: { A: [[1, 10], [2, 10], [3, 10], [1, 9], [3, 9]], B: [[10, 1], [9, 1], [8, 1], [10, 2], [8, 2]] } }; }
 
+if(args.team==='1') MAP=expandBoard(MAP);
 const fails = []; const fail = (i, m) => { fails.push(`battle ${i}: ${m}`); if (VERBOSE) console.log('FAIL', i, m); };
 // Event stream as plain comparable text (units by id).
 const evText = (ev) => ev.map((e) => [e.type, e.unit?.id, e.victim?.id, e.amount, e.status, e.applied, e.name, e.to && `${e.to.x},${e.to.z}`, e.id].filter((x) => x != null).join(':')).join('|');
 const stateText = (E) => { const s = E.snapshot(); delete s.logLen; return JSON.stringify(s, (k, v) => (k === 'eq' || k === 'base' ? undefined : v)); };
 
 function build(i) {
-  const rng = makeRng(SEED * 7919 + i * 104729); const E = new Engine(MAP, { rng });
+  const rng = makeRng(SEED * 7919 + i * 104729); const E = new (args.team === '1' ? TeamEngine : Engine)(MAP, { rng });
   const pool = (i % 3 === 0 ? Object.keys(CLASSES).filter((k) => !CLASSES[k].monster) : PACKED_CLASSES).filter((k) => k !== 'oathknight');
   for (const team of ['A', 'B']) for (let k = 0; k < 5; k++) { const [x, z] = MAP.spawns[team][k]; const cls = pool[Math.floor(rng() * pool.length)]; E.addUnit(team, cls, x, z, `${cls}${team}${k}`, enemyOpts(cls, 8 + (k % 4))); }
   if (i % 4 === 1) E.setObjective({ type: 'leader', leaderId: E.units[7].id });
@@ -38,9 +42,9 @@ function playTurn(E, u) {
   const out = [evText(E.beginTurn(u))];
   let face = null;
   if (!u.ko && !u.statuses.sleep) {
-    const d = decide(u, E); face = d.facing;
+    const d = (E.teamTurns ? decideTeam : decide)(u, E); face = d.facing;
     const mv = () => { if (d.tile && (d.tile.x !== u.x || d.tile.z !== u.z) && E.canMove(u)) { const p = E.reach(u).path(d.tile.x, d.tile.z); if (p) out.push(evText(E.move(u, p))); } };
-    const ac = () => { if (d.ab && E.canAct(u)) out.push(evText(E.act(u, d.ab, d.target))); };
+    const ac = () => { if (d.ab && E.canAct(u)) {out.push(evText(E.act(u, d.ab, d.target))); if(E.teamTurns && u.charging)out.push(evText(E.resolveCharge(u)));} };
     if (d.order === 'act-move') { ac(); mv(); } else { mv(); ac(); }
   }
   out.push(evText(E.endTurn(u, { facing: face }))); E.checkVictory();

@@ -257,6 +257,7 @@ export class BattleCamera {
   }
   // Follow only when the subject approaches the edge of the board view.
   followIfOutside(v) {
+    if (this.manualBattle && !globalThis.window?.__CAMPAIGN__?.staging) return;
     if (!this.tacticalStable || this._stageFn?.()) { this.lookAt(v); return; }
     const p = this.frameFraction(v);
     if (p.x >= 0.18 && p.x <= 0.78 && p.y >= 0.18 && p.y <= 0.72) return;
@@ -328,7 +329,7 @@ export class BattleCamera {
       // (snap focus is already clamped at its own xz), so captures do not move.
       // SPECT15: lifted ALONG THE VIEW RAY (orthographic: the image does not move), not straight up -- a vertical
       // raise shifted the drawn frame by up to a tile step mid-travel, dropping the subject under the cards.
-      if (this.heightAt) {
+      if (this.heightAt && !this.manualBattle) {
         const cp0 = Math.cos(this.pitch), sp0 = Math.sin(this.pitch) || 1e-3, sy0 = Math.sin(this.yaw), cy0 = Math.cos(this.yaw);
         for (let i = 0; i < 6; i++) {
           const g = this.heightAt(this.focus.x, this.focus.z); if (g == null || this.focus.y >= g + 0.15) break;
@@ -348,7 +349,7 @@ export class BattleCamera {
     const frameH = (this.cam.top - this.cam.bottom) / zoomEff;
     this.cam.position.addScaledVector(this._up, (this.frame.focusY - 0.5) * frameH);
     if (this.shake > 0) {
-      this.shakeClock += dt; const t = this.shakeClock, a = this.shake * shakeScale() * (this.tacticalStable ? 0.16 : 1);   // OPTIONS hook: Display > Screen Shake (0-100%)
+      this.shakeClock += dt; const t = this.shakeClock, a = this.shake * shakeScale() * (this.manualBattle && !globalThis.window?.__CAMPAIGN__?.staging ? 0 : this.tacticalStable ? 0.16 : 1);   // OPTIONS hook: Display > Screen Shake (0-100%)
       this.cam.position.addScaledVector(this._right, noise(t, 43, 0.3) * a).addScaledVector(this._up, noise(t, 37, 2.1) * a * 0.7);
       this.shake *= Math.pow(0.012, dt); if (this.shake < 0.004) this.shake = 0;
     }
@@ -388,6 +389,12 @@ export class BattleCamera {
   // BOUNDS in the header. Larger frame than diorama => centred exactly.
   _clampFocus(f, pinSubject = true) {
     const b = this.bounds, inset = 0.5;
+    if(this.manualBattle && !globalThis.window?.__CAMPAIGN__?.staging){
+      f.x=THREE.MathUtils.clamp(f.x,b.min.x+.5,b.max.x-.5);
+      f.z=THREE.MathUtils.clamp(f.z,b.min.z+.5,b.max.z-.5);
+      f.y=THREE.MathUtils.clamp(f.y,b.min.y,b.max.y+3);
+      return f;
+    }
     f.x = THREE.MathUtils.clamp(f.x, b.min.x + inset, b.max.x - inset);
     f.z = THREE.MathUtils.clamp(f.z, b.min.z + inset, b.max.z - inset);
     const g = this.heightAt ? this.heightAt(f.x, f.z) : null;
@@ -679,7 +686,7 @@ export class BattleCamera {
   // { hh, cy } for a pitch: hh = half-height of the zoom-1 frame; cy = the world height of the fit anchor that
   // centres the diorama inside the safe band (so frame.focusY costs nothing in a whole-map view).
   _fitFor(pitch) {
-    const key = pitch.toFixed(4) + '|' + this.aspect.toFixed(4);
+    const key = pitch.toFixed(4) + '|' + this.aspect.toFixed(4) + '|' + !!this.manualBattle;
     if (this._fitCache && this._fitCache.key === key) return this._fitCache;
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     let Mup = -Infinity, Mdn = Infinity;
@@ -688,7 +695,7 @@ export class BattleCamera {
     const F = this.frame, U = F.focusY - F.top, D = 1 - F.focusY - F.bottom;
     // Width fit is measured at ZOOM_MIN, so even the widest legal lens still meets the side edges; the height
     // requirement is scaled by FIT_FILL so it stops out-voting the width fit on a 16:9 frame.
-    const hh = Math.max((Mup - Mdn) / (2 * (U + D)) * FIT_FILL, this._ex * FIT_WIDE / ((1 - 2 * F.side) * this.aspect), VIEW_TILES * 0.18);
+    const hh = Math.max((Mup - Mdn) / (2 * (U + D)) * (this.manualBattle ? 1.04 : FIT_FILL), this._ex * (this.manualBattle ? 1.04 : FIT_WIDE) / ((1 - 2 * F.side) * this.aspect), VIEW_TILES * 0.18);
     const bandC = 0.5 + (F.top - F.bottom) / 2;                    // centre of the safe band, frame fraction
     const cyw = (4 * hh * (bandC - F.focusY) + Mup + Mdn) / (2 * cp); // world y of the anchor
     this._fitCache = { key, hh, cy: cyw }; return this._fitCache;

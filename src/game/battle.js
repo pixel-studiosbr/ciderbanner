@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { HSTEP } from '../core/config.js';
 import { ABILITIES, CLASSES, STATUS, REACTIONS, Engine, KO_TURNS, stat, facingFrom, effectTiles, isRanged, weaponOf } from './rules.js';
+import { TeamEngine } from './team-engine.js';
 import { decide } from './ai.js';
+import { decideTeam } from './team-ai.js';
 import { loadAtlas, UnitSprite } from '../units/sprites.js';
 import { walkPath, attackWindup, attackRecover, hitReact, evadeReact, HITSTOP_MS, profileOf } from '../units/anim.js';
 import { stompDust } from '../vfx/unitfx.js';
@@ -25,7 +27,7 @@ function victimGroups(inner, att) {
 export class Battle {
   constructor({ map, scene, camera, vfx, ui, overlay }) {
     Object.assign(this, { map, scene, camera, vfx, ui, overlay }); this.units = []; this.sprites = new Map(); this.phase = 'idle'; this.log = []; this.speed = 1; this.auto = false; this.busy = false; this.over = false;
-    this.engine = new Engine(map, { units: this.units }); this.unitGroup = new THREE.Group(); this.unitGroup.name = 'units'; scene.add(this.unitGroup);
+    const Rules = new URLSearchParams(globalThis.location?.search || '').get('classic') === '1' ? Engine : TeamEngine; this.engine = new Rules(map, { units: this.units }); this.unitGroup = new THREE.Group(); this.unitGroup.name = 'units'; scene.add(this.unitGroup);
     this.listeners = new Map(); this.controller = null; this.active = null;
     this.stats = new Map(); this.winner = null; this.objective = this.engine.setObjective({ type: 'rout' }); this._chargeSig = ''; this.moveSnap = null;
     // REWIND: one snapshot per player-side turn start (newest last); snapshotExtra: other modules' state riding along
@@ -94,7 +96,12 @@ export class Battle {
   // Charge queue for the timeline UI: which tile each charging ability will land on, and in how many ticks.
   charges() { return this.units.filter((u) => u.charging && !u.ko && !u.removed).map((u) => ({ unit: u, id: u.charging.id, ability: ABILITIES[u.charging.id], target: { ...u.charging.target }, left: u.charging.left, total: u.charging.total })); }
   // ---- turn flow ----
-  async run() { while (!this.over) { await this.step(); if (!this.auto) break; } }
+  async run() {
+    if(this._running)return;this._running=true;
+    try { while (!this.over) { if(this.busy){await sleep(30);continue;} await this.step(); if (!this.auto) break; } }
+    catch(e){this.auto=false;console.error('Battle stopped:',e);this.ui.announce?.('Erro na batalha. Use Pausa para voltar ao mapa.');}
+    finally{this._running=false;}
+  }
   async step() {
     if ((this.over && !this._rewindTo) || this.busy) return; this.busy = true;
     try {
@@ -115,7 +122,7 @@ export class Battle {
     this.ui.setActive(u); this.ui.setTurnOrder(this.turnOrder());
     this.camera.followIfOutside(this.worldPos(u.x, u.z, 0.6)); this.overlay.showActive(u.x, u.z);
     await this.play(ev0.filter((e) => e.type !== 'turnStart'));
-    await sleep(350 / this.speed);
+    await sleep(100 / this.speed);
     if (u.ko) { /* died to poison at turn start */ }
     else if (u.statuses.sleep) { this.ui.announce(`${u.name} está dormindo`); await sleep(400 / this.speed); }
     else {
@@ -125,18 +132,18 @@ export class Battle {
       // restores the snapshot right after this returns.
       if (decision?.rewind) { this.overlay.clear(); this.ui.setActive(null); this.active = null; this.moveSnap = null; this.endFacing = null; return; }
       if (u.charmedTurn) this.ui.announce(`${u.name} está enfeitiçado`);
-      if (!decision) { decision = decide(u, this.engine); await this.playDecision(u, decision); }
+      if (!decision) { decision = this.engine.teamTurns ? decideTeam(u,this.engine) : decide(u, this.engine); await this.playDecision(u, decision); }
       else if (!decision.done) await this.playDecision(u, decision);
       if (decision.facing != null) this.endFacing = decision.facing;
     }
     await this.play(this.engine.endTurn(u, { facing: this.endFacing })); this.endFacing = null;
     this.spriteOf(u).facing = u.facing; this.emit('turnEnd', { unit: u });
     this.overlay.clear(); this.ui.setActive(null); this.active = null;
-    await sleep(120 / this.speed);
+    await sleep(60 / this.speed);
   }
   async playDecision(u, d) {
-    const act = async () => { if (d.ab && this.engine.canAct(u)) await this.useAbility(u, d.ab, d.target); };
-    const move = async () => { if (d.tile && (d.tile.x !== u.x || d.tile.z !== u.z) && this.engine.canMove(u)) await this.moveTo(u, d.tile); };
+    const act = async () => { if (d.ab && !this.engine.checkVictory().over && this.engine.canAct(u)) await this.useAbility(u, d.ab, d.target); };
+    const move = async () => { if (!this.engine.checkVictory().over && d.tile && (d.tile.x !== u.x || d.tile.z !== u.z) && this.engine.canMove(u)) await this.moveTo(u, d.tile); };
     if (d.order === 'act-move') { await act(); await move(); } else { await move(); await act(); }
   }
   // Move: the engine commits the destination (movement abilities fire here); the walk animation then re-applies the tiles.
@@ -165,21 +172,21 @@ export class Battle {
     this.ui.setActive(u); this.camera.followIfOutside(this.worldPos(u.x, u.z, 0.6)); this.emit('undoMove', { unit: u }); return true;
   }
   async useAbility(u, id, target) {
-    const ab = ABILITIES[id]; if (!ab) return; const s = this.spriteOf(u);
-    this.moveSnap = null; this.statOf(u).actions++;
-    const ev = this.engine.act(u, id, target); s.facing = u.facing;
+    const ab = ABILITIES[id]; if (!ab || !this.engine.canAct(u)) return; const s = this.spriteOf(u);
+    const ev = this.engine.act(u, id, target); if(!u.acted)return;
+    this.moveSnap = null; this.statOf(u).actions++; s.facing = u.facing;
     const ch = ev.find((e) => e.type === 'charge');
     if (ch) { // charge: announce and queue on the target tile
       s.setPose('cast'); this.ui.announce(`${u.name} começa ${ab.name}`); this.overlay.showTarget(ch.tiles); this.emit('charge', { unit: u, ability: ab, id, target, ct: ch.ct });
-      this.vfx.play('buff', this.worldPos(u.x, u.z), this.worldPos(u.x, u.z)); await sleep(650 / this.speed); s.setPose('idle'); this.overlay.clear(); // sprite stays in the charging loop via setCharging (update)
+      this.vfx.play('buff', this.worldPos(u.x, u.z), this.worldPos(u.x, u.z)); await sleep((this.engine.teamTurns ? 180 : 650) / this.speed); s.setPose('idle'); this.overlay.clear(); // sprite stays in the charging loop via setCharging (update)
       if (ab.jumpAttack) { const from = s.root.position.clone(); const t0 = performance.now(); await new Promise((res) => { const tick = () => { const k = Math.min(1, (performance.now() - t0) / 300); s.root.position.copy(from); s.root.position.y += 7 * k * k; if (k < 1) requestAnimationFrame(tick); else res(); }; tick(); }); s.root.visible = false; }
-      this.ui.setActive(u); return;
+      this.ui.setActive(u); if (this.engine.teamTurns && u.charging) { await this.resolveCharge(u); this.ui.setActive(u); } return;
     }
     await this.play(ev);
   }
   async resolveCharge(u) {
     const c = u.charging; const ab = ABILITIES[c.id]; const s = this.spriteOf(u);
-    this.ui.setActive(u); this.camera.followIfOutside(this.worldPos(c.target.x, c.target.z, 0.6)); await sleep(250 / this.speed);
+    this.ui.setActive(u); this.camera.followIfOutside(this.worldPos(c.target.x, c.target.z, 0.6)); await sleep((this.engine.teamTurns ? 60 : 250) / this.speed);
     const ev = this.engine.resolveCharge(u);
     const land = ev.find((e) => e.type === 'land');
     if (land) { // wyrmlancer: drop from above onto the landing tile

@@ -18,6 +18,7 @@
 // main.js is already a TLA module and sim.mjs already uses `await import()`, and those two are the
 // only consumers of this file, so an async resolution is invisible to both and MAP stays a value
 // importers use synchronously.
+import { expandBoard } from './expanded-board.js';
 import { compileMap } from './mapformat/compile.js';
 import { normalizeDef } from './mapformat/normalize.js';
 import { parseDef } from './mapformat/serialize.js';
@@ -101,4 +102,5 @@ export const ACTIVE_SPEC = (PARAMS && PARAMS.get('map')) || '';
 /** The document MAP was compiled from -- the analysers and the editor need def and MAP together,
  *  and MAP itself must keep exactly the key set the engine has always seen. */
 export const ACTIVE_DEF = await resolveDef(ACTIVE_SPEC, PARAMS);
-export const MAP = compileMap(ACTIVE_DEF);
+const authored = compileMap(ACTIVE_DEF);
+export const MAP = PARAMS && PARAMS.get('classic') !== '1' && !/^(local|proc):/.test(ACTIVE_SPEC) ? expandBoard(authored) : authored;

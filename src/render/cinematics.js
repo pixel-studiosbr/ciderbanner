@@ -104,7 +104,7 @@ export function sceneCamera(cam) {
 
 export async function init(ctx) {
   const { battle, camera, MAP } = ctx; if (!battle || !camera) return;
-  const calm = !prefs().cinematicCamera;
+  const calm = battle.engine.teamTurns || !prefs().cinematicCamera;
   camera.tacticalStable = calm;
   // ---- bounds + silhouette: what the lens must contain ----
   // Only what is actually VISIBLE counts. Tile tops (plus head room for a unit) and the cliff faces come from MAP;

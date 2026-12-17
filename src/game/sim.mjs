@@ -11,6 +11,9 @@
 // Exits non-zero on any invariant violation. Prints win rate, round/turn counts, ability usage and per-class balance.
 import { Engine, CLASSES, ABILITIES, STATUS, PACKED_CLASSES, KO_TURNS, hitChance, stat } from './rules.js';
 import { decide } from './ai.js';
+import { decideTeam } from './team-ai.js';
+import { TeamEngine } from './team-engine.js';
+import { expandBoard } from '../world/expanded-board.js';
 import { enemyOpts } from './progression.js';
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +31,7 @@ function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; 
 
 // Map: the authored battlefield if it imports cleanly, else DESIGN §5.3's 12×12 flat-plus-two-heights prototype map.
 async function loadMap() {
-  try { const m = await import('../world/mapdata.js'); if (m.MAP?.at && m.MAP.spawns) return m.MAP; } catch (e) { if (VERBOSE) console.log('mapdata unavailable, using test map:', e.message); }
+  try { const m = await import('../world/mapdata.js'); if (m.MAP?.at && m.MAP.spawns) return args.team === '1' ? expandBoard(m.MAP) : m.MAP; } catch (e) { if (VERBOSE) console.log('mapdata unavailable, using test map:', e.message); }
   const w = 12, d = 12; const tiles = []; for (let z = 0; z < d; z++) { const row = []; for (let x = 0; x < w; x++) { const h = (x >= 4 && x <= 7 && z >= 4 && z <= 7) ? 4 : (x >= 5 && x <= 6 && z >= 5 && z <= 6) ? 8 : 0; const t = (x === 2 && z >= 3 && z <= 8) ? 'w' : 'g'; row.push({ x, z, h, t, water: t === 'w', walk: t !== 'w' }); } tiles.push(row); }
   return { name: 'Proto', w, d, tiles, at: (x, z) => (x >= 0 && z >= 0 && x < w && z < d ? tiles[z][x] : null), spawns: { A: [[1, 10], [2, 10], [3, 10], [1, 9], [3, 9]], B: [[10, 1], [9, 1], [8, 1], [10, 2], [8, 2]] } };
 }
@@ -80,12 +83,12 @@ function checkEvents(engine, b, ev, actor) {
 function checkHitClamp(engine, b) { const live = engine.alive(); for (const a of live) for (const v of live) for (const id of a.abilityList) { const h = hitChance(a, v, ABILITIES[id], engine.map); if (!numOk(h) || h < 0 || h > 100) viol.add(b, `hit% ${h} for ${a.name} ${id} → ${v.name}`); } }
 
 async function runBattle(i, map, rng) {
-  const engine = new Engine(map, { rng, maxTicks: MAX_TICKS }); const r = rosterFor(i, rng);
+  const engine = new (args.team === '1' ? TeamEngine : Engine)(map, { rng, maxTicks: MAX_TICKS }); const r = rosterFor(i, rng);
   const ns = newSide(i);
   for (const team of ['A', 'B']) for (let k = 0; k < 5; k++) { const [x, z] = map.spawns[team][k]; const cls = r[team][k];
     const lvl = team === ns ? LVL_NEW : LVL_OLD; const o = PROG ? enemyOpts(cls, lvl ?? 10) : lvl != null ? { lvl } : {};
     engine.addUnit(team, cls, x, z, `${cls}${team}${k}`, o); }
-  const pick = (u) => (decideOld && engine.teamOf(u) !== ns ? decideOld : decide);
+  const pick = (u) => (decideOld && engine.teamOf(u) !== ns ? decideOld : engine.teamTurns ? decideTeam : decide);
   const stats = { turns: 0, charges: 0, reactions: 0, kos: 0, raises: 0, use: {}, dmgByCls: {}, killsByCls: {}, deathsByCls: {}, statusApplied: 0, misses: 0, hits: 0, moveAbility: 0, movementPerTurn: [] };
   const bump = (o, k, n = 1) => (o[k] = (o[k] || 0) + n);
   const consume = (ev, actor) => { checkEvents(engine, i, ev, actor); for (const e of ev) { if (e.type === 'damage' && e.unit) bump(stats.dmgByCls, e.unit.cls, e.amount); if (e.type === 'ko') { stats.kos++; bump(stats.deathsByCls, e.victim.cls); if (e.by) bump(stats.killsByCls, e.by.cls); } if (e.type === 'raise') stats.raises++; if (e.type === 'reaction') stats.reactions++; if (e.type === 'status' && e.applied) stats.statusApplied++; if (e.type === 'miss') stats.misses++; if (e.type === 'damage' && e.ability) stats.hits++; } };
@@ -101,7 +104,7 @@ async function runBattle(i, map, rng) {
     if (!u.ko && !u.statuses.sleep) {
       const dec = pick(u)(u, engine); lastDec = dec; let movementEffects = 0;
       const doMove = () => { if (dec.tile && (dec.tile.x !== u.x || dec.tile.z !== u.z) && engine.canMove(u)) { const path = engine.reach(u).path(dec.tile.x, dec.tile.z); if (path) { const ev = engine.move(u, path); consume(ev, u); movementEffects += ev.filter((e) => e.source === 'Move-MP Up' || e.status === 'bulwark').length ? 1 : 0; } } };
-      const doAct = () => { if (dec.ab && engine.canAct(u)) { bump(stats.use, dec.ab); const ev = engine.act(u, dec.ab, dec.target); consume(ev, u); } };
+      const doAct = () => { if (dec.ab && engine.canAct(u)) { bump(stats.use, dec.ab); const ev = engine.act(u, dec.ab, dec.target); consume(ev, u); if(engine.teamTurns && u.charging){consume(engine.resolveCharge(u),u);stats.charges++;} } };
       if (dec.order === 'act-move') { doAct(); doMove(); } else { doMove(); doAct(); }
       if (movementEffects > 1) viol.add(i, `${u.name} triggered ${movementEffects} movement abilities in one turn`);
     }
@@ -124,7 +127,7 @@ async function runBattle(i, map, rng) {
 
 // ---- duel mode: a 1v1 arena for every ordered class pair (DESIGN §5.3 balance matrix) ----
 async function runDuel(map, rng, ca, cb) {
-  const engine = new Engine(map, { rng, maxTicks: 1200, stallLimit: 40 });
+  const engine = new (args.team === '1' ? TeamEngine : Engine)(map, { rng, maxTicks: 1200, stallLimit: 40 });
   engine.addUnit('A', ca, map.spawns.A[0][0], map.spawns.A[0][1], ca + 'A');
   engine.addUnit('B', cb, map.spawns.B[0][0], map.spawns.B[0][1], cb + 'B');
   let guard = 0; let lastDuel = null;

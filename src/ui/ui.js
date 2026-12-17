@@ -289,7 +289,7 @@ export class UI {
         : `<span class="top">Nv.<em>${u.lvl}</em>&nbsp;&nbsp;Mov.<em>${stat(u, 'move')}</em>&nbsp;&nbsp;Salto.<em>${jumpTxt(stat(u, 'jump'))}</em></span>`}</div>
       ${this.bar('Hp', u.hp, u.maxHp, u.hp / u.maxHp < 0.25 ? 'hp low' : 'hp')}
       ${this.bar('Mp', u.mp, u.maxMp, 'mp')}
-      ${this.bar('Ct', u.ct, 100, 'ct')}
+      ${(this.battle || window.__GAME__?.battle)?.engine?.teamTurns ? '' : this.bar('Ct', u.ct, 100, 'ct')}
       <div class="bf"><span>Determinação <b>${u.brv ?? cls.brv ?? 70}</b></span><span>ATQ <b>${stat(u, 'atk')}</b></span><span>MAG <b>${stat(u, 'mag')}</b></span><span>VEL <b>${stat(u, 'spd')}</b></span><span class="statuses">${st}</span></div></div>`;
     fitText(c.querySelectorAll('.nm b, .job .jn'), { min: 0.7 });
   }
@@ -306,10 +306,12 @@ export class UI {
     // 'Order' tab was one of the fieldset/legend interrupts the critic named.
     // o.next = the acting unit's NEXT turn under the plan being previewed (player.js passes Engine.forecast(n, plan)),
     // o.charge = a charged ability resolving (o.planned: the one being aimed right now). Both are marked, not hidden.
+    const E = (this.battle || window.__GAME__?.battle)?.engine;
+    if(E?.teamTurns) caption={k:`Rodada ${E.phaseRound}`,v:E.phaseTeam==='A'?'Aliados':'Inimigos'};
     list = list.slice(0, 7);
     // R18 (review17 P12): player.js captions 'Move' / '7th +17' read as cryptic; spelled out as 'Next: 7th' / 'in 17 ticks'
     if (caption) { const m = /^(\d+(?:st|nd|rd|th)) \+(\d+)$/.exec(String(caption.v)); if (m) caption = { ...caption, v: `Próximo: ${m[1]}`, v2: `in ${m[2]} pulso${m[2] === '1' ? '' : 's'}` }; }
-    t.innerHTML = list.map((o, i) => `<div class="slot ${o.unit.team}${i === 0 ? ' now' : ''}${o.next ? ' next' : ''}${o.charge ? ' charge' : ''}${o.planned ? ' planned' : ''}" title="${esc(o.unit.name)}">${this.portraitDiv(o.unit, 'pic')}<span>${i === 0 ? 'AT' : o.tick ? '+' + o.tick : '·'}</span></div>`).join('') + (caption ? `<div class="cap">${esc(caption.k)}<small>${esc(caption.v)}</small>${caption.v2 ? `<small class="k2">${esc(caption.v2)}</small>` : ''}</div>` : '');
+    t.innerHTML = list.map((o, i) => `<div class="slot ${o.unit.team}${i === 0 ? ' now' : ''}${o.next ? ' next' : ''}${o.charge ? ' charge' : ''}${o.planned ? ' planned' : ''}" title="${esc(o.unit.name)}">${this.portraitDiv(o.unit, 'pic')}<span>${E?.teamTurns ? (i===0?'AGORA':o.unit.team==='A'?'ALI':'INI') : i === 0 ? 'AT' : o.tick ? '+' + o.tick : '·'}</span></div>`).join('') + (caption ? `<div class="cap">${esc(caption.k)}<small>${esc(caption.v)}</small>${caption.v2 ? `<small class="k2">${esc(caption.v2)}</small>` : ''}</div>` : '');
     t.classList.toggle('capt', !!caption); t.classList.add('show');
   }
 
@@ -400,7 +402,7 @@ export class UI {
       <div class="hd">${this.portraitDiv(u)}<div class="id"><div class="nm">${esc(u.name)}${u.leader ? " <span class=\"ldr\">Líder</span>" : ''}</div>
         <div class="jb">${esc(c.name)}${u.secondary ? ` <span class="k2">/ ${esc(SKILLSET[u.secondary] || CLASSES[u.secondary]?.name || '')}</span>` : ''}</div>
         <div class="lv">Nv.<b>${u.lvl}</b>  Determinação <b>${u.brv ?? c.brv ?? 70}</b>  Alcance da arma <b>${weaponRange(u)}</b></div>
-        ${this.bar('Hp', u.hp, u.maxHp, u.hp / u.maxHp < 0.25 ? 'hp low' : 'hp')}${this.bar('Mp', u.mp, u.maxMp, 'mp')}${this.bar('Ct', u.ct, 100, 'ct')}</div></div>
+        ${this.bar('Hp', u.hp, u.maxHp, u.hp / u.maxHp < 0.25 ? 'hp low' : 'hp')}${this.bar('Mp', u.mp, u.maxMp, 'mp')}${(this.battle || window.__GAME__?.battle)?.engine?.teamTurns ? '' : this.bar('Ct', u.ct, 100, 'ct')}</div></div>
       <div class="grid">${STAT_ROWS.map(([k, l]) => `<div class="st"><span>${l}</span><b>${k === 'jump' ? jumpTxt(s(k)) : k === 'eva' ? s(k) + '%' : s(k)}</b></div>`).join('')}</div>
       ${sts ? `<div class="sts">${sts}</div>` : ''}
       <div class="cols"><div class="abl"><div class="h">Habilidades</div>${abl || "<div class=\"ab off\">Nenhum</div>"}</div>

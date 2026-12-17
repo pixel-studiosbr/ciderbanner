@@ -2,6 +2,7 @@
 // between this and the campaign shell. Campaign hooks are the `camp` lines only; with no ?slot they are all no-ops.
 import * as THREE from 'three';
 import { MAP } from '../world/mapdata.js';
+import { buildTacticalAssets } from '../world/tactical-assets.js';
 import { buildTerrain } from '../world/terrain.js';
 import { buildProps, batchProps } from '../world/props.js';
 import { texturesReady } from '../world/textures.js';
@@ -38,7 +39,7 @@ const ui = new UI(document.getElementById('ui'), () => camera.cam, () => rendere
 const overlay = new TileOverlay(scene, MAP);
 const vfx = new VFX(scene);
 mark('setup');
-const terrain = buildTerrain(MAP); scene.add(terrain); mark('terrainBuilt');
+const terrain = buildTerrain(MAP); scene.add(terrain); if(MAP.originalSize) scene.add(buildTacticalAssets(MAP)); mark('terrainBuilt');
 // PERF r11: start linking programs NOW (see pipeline.precompile): only what the first frame draws, in scene order.
 const drawn = (root) => { const out = []; root.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) out.push(o); }); return out; };
 const precompile = (root) => { if (q.get('precompile') === 'off') return; try { pipeline.precompile(drawn(root), scene, camera.cam); } catch (e) { console.warn('precompile skipped', e); } };
@@ -74,7 +75,7 @@ const houseFade = createHouseFade(props, { enabled: q.get('housefade') !== 'off'
 precompile(props); if (propsBatch) precompile(propsBatch); mark('props');
 const battle = new Battle({ map: MAP, scene, camera, vfx, ui, overlay });
 vfx.attach?.(battle); // CRITIQUE_R2 integration bug 1: without this fx_ko/fx_raise/fx_charge never play
-camera.lookAt(new THREE.Vector3(8, 1.2, 8), true);
+camera.lookAt(new THREE.Vector3(MAP.w / 2, 1.2, MAP.d / 2), true);
 
 await atlasP; mark('atlases'); // every sheet the loop below needs is now in atlasCache; the loop itself is unchanged
 for (const team of ['A', 'B']) for (let i = 0; i < roster[team].length; i++) {
@@ -88,6 +89,14 @@ const ctx = { battle, camera, ui, overlay, vfx, scene, renderer, pipeline, light
 // bounds, fit points and HUD bands, so a frame captured before it has run is framed differently. Only the module
 // FETCH moved (above); the init contract is untouched.
 for (const [path, p] of optionalP) { try { const m = await p; await m?.init?.(ctx); } catch (e) { console.error('optional module failed', path, e); } }
+// Explicit camera control in the new tactical mode. Narrative scenes retain their own camera.
+if (battle.engine.teamTurns && camera.tacticalStable) {
+  camera.manualBattle = true; camera.setFrame({focusY:.5,top:.04,bottom:.04,chrome:[]}); camera.setZoom(1); camera.lookAt(camera.fitCenter(), true);
+  const bar=document.createElement('div');bar.className='tac-camera-tools';
+  for(const [label,title,fn] of [['⌖','Focar unidade',()=>{const u=battle.active;if(u)camera.lookAt(battle.worldPos(u.x,u.z,.5));}],['▣','Visão geral',()=>{camera.setZoom(1);camera.lookAt(camera.fitCenter());}],['↶','Girar esquerda',()=>camera.rotate(2)],['↷','Girar direita',()=>camera.rotate(-2)]]){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.title=title;btn.setAttribute('aria-label',title);btn.addEventListener('click',()=>{if(!window.__CAMPAIGN__?.paused&&!window.__CAMPAIGN__?.staging)fn();});bar.append(btn);}
+  document.body.append(bar);
+  camera.addTicker(()=>{bar.hidden=!!(window.__CAMPAIGN__?.staging || window.__CAMPAIGN__?.paused || ui.statusOpen || document.querySelector('.k-overlay,.pixel-dialog[open]'));});
+}
 // Cutaway foci, read from live state every frame (nothing here writes to battle/ui/player): the acting unit (the HUD's
 // named unit first, like cinematics' subject), the tile cursor (with whoever stands on it) and the ability pair.
 // No actor, no cursor, no pair (pure capture presets) => no focus => the diorama is drawn whole.

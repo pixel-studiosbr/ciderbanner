@@ -35,7 +35,7 @@ export class PlayerController {
     canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; pending = e; if (!frame) frame = requestAnimationFrame(() => { frame = 0; const q = pending; pending = null; if (q) point(q); }); });
     canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; clearPending(); this.hover = null; });
     const activate = (e) => {
-      if (window.__CAMPAIGN__?.paused || window.__CAMPAIGN__?.staging) return;
+      if (window.__CAMPAIGN__?.paused || window.__CAMPAIGN__?.staging || this.ui.statusOpen || document.querySelector('.k-overlay, .pixel-dialog[open]')) return;
       clearPending(); point(e);
       if (this.pick && this.hover) this.pick(this.hover);
       else if (!this.pick && this.confirmFn) this.confirmFn();
@@ -118,7 +118,7 @@ export class PlayerController {
     let tile = pickMapTile(this.battle.map, this.ray.ray.origin, this.ray.ray.direction);
     // During targeting, a click on the visible body of a valid unit should select its feet, not the tile behind its head.
     // Never do this during movement: a destination is always picked from the actual board surface.
-    const bodyTargets = this.pickMode === 'target' ? this.validPick : (prefs().fluid && this.quickBoard && this.busyTurn && this.battle.engine.canAct(this.busyTurn) ? this.quickAttackSet : null);
+    const bodyTargets = this.pickMode === 'target' ? this.validPick : ((this.battle.engine.teamTurns || prefs().fluid) && this.quickBoard && this.busyTurn && this.battle.engine.canAct(this.busyTurn) ? this.quickAttackSet : null);
     if (bodyTargets) {
       let nearest = Infinity;
       for (const u of this.battle.units) {
@@ -175,6 +175,7 @@ export class PlayerController {
   // label: names the plan in a caption cell ("Wait" / "next 3rd") so the dashed slot is explained, not just drawn.
   previewStrip(plan, label = null) {
     const E = this.battle.engine; const list = E.forecast(8, plan);
+    if(E.teamTurns){this.ui.setTurnOrder(list, {k:`Rodada ${E.phaseRound}`,v:E.phaseTeam==='A'?'Aliados':'Inimigos'});return;}
     // the caption counts turns until this unit's next one, looking further ahead than the 7 cells the strip shows
     let cap = null; if (label) { const long = E.forecast(24, plan); const i = long.findIndex((o) => o.next); cap = { k: label, v: i > 0 ? `${ORD(i)} +${long[i].tick}` : 'later' }; }
     this.ui.setTurnOrder(list, cap);
@@ -214,8 +215,10 @@ export class PlayerController {
     for (;;) {
       if (u.ko || this.decided()) break;
       this.overlay.clear(); this.overlay.showActive(u.x, u.z); this.overlay.showFacing(0, 0, null); if (this.heatOn) this.paintHeat();
-      const canMove = E.canMove(u), canAct = E.canAct(u); const undo = u.moved && !u.acted && !u.charging && !!b.moveSnap;
+      const canMove = E.canMove(u), canAct = E.canAct(u);
+      if(E.teamTurns && !canMove && !canAct) break; const undo = u.moved && !u.acted && !u.charging && !!b.moveSnap;
       this.previewStrip({ reset: this.waitReset(u) });
+      const walkTiles = canMove ? E.reach(u).tiles : [];
       const attacks = canAct && abilityInfo(u, 'attack').usable ? this.attackTargets(u) : []; this.quickAttackSet = new Set(attacks.map(t => `${t.x},${t.z}`));
       const skills = u.abilityList.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].hidden && !ABILITIES[id].item);
       const consumables = u.abilityList.filter((id) => ABILITIES[id]?.item && !ABILITIES[id].hidden);
@@ -229,18 +232,18 @@ export class PlayerController {
       ];
       // At the command menu, hovering another unit shows its card and, for an enemy, where it can walk next turn (red)
       // and the ring its weapon / skills reach beyond that (orange): together, every tile it can strike.
-      if (prefs().fluid) { if (canMove) this.overlay.showMove(E.reach(u).tiles); if (attacks.length) this.overlay.showTarget(attacks); this.ui.announce('Azul: mover · Vermelho: atacar'); }
-      this.onHover = (h) => { this.showHoverCard(h); if (prefs().fluid) return; this.overlay.clear(); this.overlay.showActive(u.x, u.z); const v = h && this.unitAt(h.x, h.z);
+      if ((this.battle.engine.teamTurns || prefs().fluid)) { if (canMove) this.overlay.showMove(walkTiles); if (attacks.length) this.overlay.showTarget(attacks); this.ui.announce('Azul: mover · Vermelho: atacar'); }
+      this.onHover = (h) => { if(E.teamTurns){this.ui.forecast(null);return;} this.showHoverCard(h); if (prefs().fluid) return; this.overlay.clear(); this.overlay.showActive(u.x, u.z); const v = h && this.unitAt(h.x, h.z);
         if (v && !v.ko && E.teamOf(v) !== E.teamOf(u)) { const zn = strikeZone(E, v); this.overlay.showThreat(zn.walk, zn.strike); } };
       // the CT strip follows the highlighted command: Move / Act / Wait each show where this unit's next turn lands
-      const onSel = (it) => { if (prefs().fluid) return; const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
+      const onSel = (it) => { if ((this.battle.engine.teamTurns || prefs().fluid)) return; const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
       // Board shortcuts open a preview, never commit a move/attack on the first click.
       let shortcut = null;
       this.quickBoard = (h) => {
-        if (!(prefs().fluid || prefs().quickBoard) || this.ui.statusOpen) return;
+        if (!((this.battle.engine.teamTurns || prefs().fluid) || prefs().quickBoard) || this.ui.statusOpen) return;
         const v = this.unitAt(h.x, h.z);
         const attack = v && E.teamOf(v) !== E.teamOf(u) && attacks.some((t) => t.x === h.x && t.z === h.z);
-        const move = !v && canMove && E.reach(u).tiles.some((t) => t.x === h.x && t.z === h.z);
+        const move = !v && canMove && walkTiles.some((t) => t.x === h.x && t.z === h.z);
         const cmd = attack ? 'quickattack' : move ? 'move' : null;
         if (!cmd) return;
         const i = this.ui.menuItems?.findIndex((it) => it.id === cmd && it.enabled !== false) ?? -1;
@@ -254,7 +257,7 @@ export class PlayerController {
       if (choice.id === 'status') { await this.statusView(u); continue; }
       if (choice.id === 'wait') {
         // Ending a turn that could still act is usually a slip of the Enter key: ask once (the genre's "Is this OK?").
-        if (!prefs().fluid && prefs().endPrompt && this.couldAct(u)) {   // Options > Gameplay > End-Turn Prompt (R15: not when nothing was in reach)
+        if (!(this.battle.engine.teamTurns || prefs().fluid) && prefs().endPrompt && this.couldAct(u)) {   // Options > Gameplay > End-Turn Prompt (R15: not when nothing was in reach)
           this.ui.announce(`${u.name} ainda não agiu · encerrar o turno mesmo assim?`);
           const c = await this.menu([{ label: "Encerrar turno", id: 'endyes' }, { label: "Manter turno", id: 'endno' }], 'endno', { title: "Não agiu" }); this.ui.announce('');
           if (c.id !== 'endyes') continue;
@@ -270,7 +273,7 @@ export class PlayerController {
           if (inReach) { const p = reach.path(h.x, h.z); if (p && !reach.teleport) this.overlay.showArea(p.map(([x, z]) => ({ x, z }))); }
           const occ = this.unitAt(h.x, h.z); if (inReach && (!occ || occ === u)) { let n = 0; try { n = threatCount(E, u, h.x, h.z); } catch (e) { /* preview only */ } this.ui.forecast({ target: u, ability: { name: "Mover para cá" }, hit: null, danger: n }); } };
         if (shortcut) this.moveCursor(shortcut.x, shortcut.z);
-        const t = prefs().fluid && shortcut && reach.tiles.some(t => t.x === shortcut.x && t.z === shortcut.z) ? shortcut : await this.pickTile(reach.tiles); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.ui.announce('');
+        const t = (this.battle.engine.teamTurns || prefs().fluid) && shortcut && reach.tiles.some(t => t.x === shortcut.x && t.z === shortcut.z) ? shortcut : await this.pickTile(reach.tiles); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.ui.announce('');
         if (t) { await b.moveTo(u, t); this.cursor = { x: u.x, z: u.z }; this.camera.followIfOutside(b.worldPos(u.x, u.z, 0.6)); }
         if (u.moved && (u.acted || u.charging || !E.canAct(u))) { const f = await this.pickFacing(u, false); result = { done: true, facing: f }; break; }
         continue;
@@ -300,7 +303,7 @@ export class PlayerController {
         return { label: i.name, id, mp: i.mp || null, quantity: i.item, enabled: i.usable, info: i };
       });
       if (!rows.some((it) => it.enabled)) return false;
-      const onSel = (it) => { const ab = ABILITIES[it?.id]; if (!ab) return; const ct = abilityCT(u, ab); this.previewStrip({ reset: u.moved || E.canMove(u) ? 0 : 20, charge: ct || null }, ct ? `CT ${ct}` : title); };
+      const onSel = (it) => { const ab = ABILITIES[it?.id]; if (!ab) return; const ct = E.teamTurns ? 0 : abilityCT(u, ab); this.previewStrip({ reset: u.moved || E.canMove(u) ? 0 : 20, charge: ct || null }, ct ? `CT ${ct}` : title); };
       const a = await this.menu([...rows, { label: 'Voltar', id: 'back' }], true, { title, mem: `${u.id}|${key}`, onSel });
       if (a.id === 'back') return false;
       if (await this.aim(u, a.id)) return true;
@@ -320,10 +323,11 @@ export class PlayerController {
     // Dual-target (Swap / Clock Swap / Soul Trade): both picks must hold a live unit on the right
     // side, so the candidate list is unit-filtered up front and the second pick reuses it.
     if (ab.dual) { const team = E.teamOf(u); tiles = tiles.filter((s) => { const o = this.unitAt(s.x, s.z); return o && !o.ko && ((ab.dualTeam === "aliados") === (E.teamOf(o) === team)); }); }
+    if(E.teamTurns && id !== 'attack' && !ab.dual && !ab.self && !ab.area && !isShaped(ab) && ['phys','mag','heal','buff','debuff','raise'].includes(ab.kind)){const valid=tiles.filter(t=>E.victims(u,ab,t).length);tiles=valid;}
     if (!tiles.length) { this.ui.refuse?.('Nenhum alvo válido ao alcance.'); return false; }
     this.overlay.clear(); this.overlay.showActive(u.x, u.z); this.overlay.showTarget(tiles);
-    const info = abilityInfo(u, id); const ct = abilityCT(u, ab);
-    this.ui.announce(`${info.name} · R${info.range}${foot(info)}${info.ct ? ' CT' + info.ct : ''}${info.desc ? ' · ' + info.desc : ''}`);
+    const info = abilityInfo(u, id); const ct = E.teamTurns ? 0 : abilityCT(u, ab);
+    this.ui.announce(`${info.name} · R${info.range}${foot(info)}${ct ? ' CT' + ct : ''}${info.desc ? ' · ' + info.desc : ''}`);
     // Strip preview: acting now, the unit restarts at 0 if it has moved or still can, else 20; a charge is queued.
     this.previewStrip({ reset: u.moved || E.canMove(u) ? 0 : 20, charge: ct || null });
     // Aim from the unit's own tile: put the cursor on the nearest valid occupied target so the forecast is up at once.
@@ -350,7 +354,7 @@ export class PlayerController {
     else if (!tiles.some((t) => t.x === this.cursor?.x && t.z === this.cursor?.z)) this.moveCursor(tiles[0].x, tiles[0].z);
     else if (this.cursor) this.onHover(this.cursor);
     const aimHover = this.onHover;
-    const t = prefs().fluid && id === 'attack' && initial && tiles.some(t => t.x === initial.x && t.z === initial.z) ? initial : await this.pickTile(tiles, 'target'); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.overlay.showActive(u.x, u.z); this.ui.announce('');
+    const t = (this.battle.engine.teamTurns || prefs().fluid) && id === 'attack' && initial && tiles.some(t => t.x === initial.x && t.z === initial.z) ? initial : await this.pickTile(tiles, 'target'); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.overlay.showActive(u.x, u.z); this.ui.announce('');
     if (!t) return false;
     let tgt = t;
     if (ab.dual) { // second pick: the same side-filtered list, minus the first body
@@ -363,7 +367,7 @@ export class PlayerController {
       tgt = { x: t.x, z: t.z, second: { x: tgt.x, z: tgt.z } };
     }
     // Options > Gameplay > Confirm Actions: the genre's "Execute?" with the field, footprint and forecast still on screen.
-    if (!prefs().fluid && prefs().confirm) {
+    if (!(this.battle.engine.teamTurns || prefs().fluid) && prefs().confirm) {
       this.cursor = { x: t.x, z: t.z }; this.overlay.setCursor(t.x, t.z); aimHover(t); const keepHover = this.onHover; this.onHover = null;
       this.ui.announce(`${info.name} · executar?`);
       const c = await this.menu([{ label: "Executar", id: 'exec' }, { label: "Cancelar", id: 'no' }], 'no', { title: info.name });
@@ -404,7 +408,7 @@ export class PlayerController {
       // default: face the nearest enemy (the direction most turns should end on)
       const e = E.enemiesOf(u).sort((a, b) => (Math.abs(a.x - u.x) + Math.abs(a.z - u.z)) - (Math.abs(b.x - u.x) + Math.abs(b.z - u.z)))[0];
       if (e) { const nf = faceTo(u, e.x, e.z); if (nf != null) f = nf; }
-      if (prefs().fluid || prefs().autoFacing) { res(f); return; }
+      if ((this.battle.engine.teamTurns || prefs().fluid) || prefs().autoFacing) { res(f); return; }
       const f0 = u.facing; const set = (nf) => { f = nf; u.facing = f; s.facing = f; this.overlay.showFacing(u.x, u.z, f); };
       set(f); this.previewStrip({ reset: this.waitReset(u) }, "Fim");
       this.ui.announce("Direção · setas ou mouse, Enter encerra turno");

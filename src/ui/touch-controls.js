@@ -4,7 +4,7 @@ export function installTouch(player, canvas, tap, touchSeen) {
   canvas.style.touchAction = 'none';
   let g = null;
   const center = ts => ({ x: (ts[0].clientX + ts[1].clientX)/2, y: (ts[0].clientY + ts[1].clientY)/2, d: Math.hypot(ts[0].clientX-ts[1].clientX, ts[0].clientY-ts[1].clientY) });
-  const blocked = () => window.__CAMPAIGN__?.paused || window.__CAMPAIGN__?.staging || player.ui.statusOpen;
+  const blocked = () => window.__CAMPAIGN__?.paused || window.__CAMPAIGN__?.staging || player.ui.statusOpen || !!document.querySelector('.k-overlay, .pixel-dialog[open]');
   const reset = () => { g = null; };
   const opts = { passive: false };
   canvas.addEventListener('touchstart', e => {
@@ -50,6 +50,6 @@ export function installTouch(player, canvas, tap, touchSeen) {
   const back=document.createElement('button'); back.type='button'; back.textContent='‹ Voltar';
   back.addEventListener('click', () => { if (!blocked()) player.cancel?.(); });
   bar.append(back); document.body.append(bar);
-  player.camera.addTicker?.(() => { bar.hidden=!(player.pick && player.cancel && !blocked()); });
+  player.camera.addTicker?.(() => { bar.hidden=!(player.cancel && (player.pick || player.ui.menuItems && !player.ui.menuItems.some(it=>it.id==='wait')) && !blocked()); });
   bar.hidden=true;
 }

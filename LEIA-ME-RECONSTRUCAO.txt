@@ -1,0 +1,10 @@
+CINDERBANNER — RECONSTRUÇÃO TÁTICA
+Atualização cumulativa para o projeto original PT-BR + Pixel ID.
+
+INSTALAÇÃO: faça backup e extraia na raiz do projeto, substituindo os arquivos correspondentes. Preserve todos os outros arquivos. Execute npm ci e npm run build, ou use o fluxo de compilação do GitHub Pages já configurado. Nenhuma alteração no Firebase necessária.
+
+NOVO COMBATE: aliados primeiro, inimigos depois; cada unidade pode mover e agir uma vez por rodada. A ordem dentro da equipe usa velocidade. Magias carregadas resolvem na própria ação. Os cálculos de combate, classes, história e equipamentos originais continuam. Modo fluido padrão, clique direto em casas de movimento e inimigos ao alcance. Esperar encerra o turno. Câmera manual e botões de visão geral, foco e rotação. Gestos de celular preservados.
+
+MAPAS: 18 dos 21 mapas ampliados até 24x24, com as coordenadas e casas originais preservadas. Dois interiores fechados e o mapa já 24x24 mantidos. Novos modelos de marcos de pedra, barricadas, vegetação e grade tática feitos em geometria 3D. Os sprites e prédios originais foram preservados.
+
+VALIDAÇÃO: 21 mapas verificados; expansão e conexão de novas casas testadas, ordem de equipes testada, 4 simulações de combate sem violações, 21 verificações de retrocesso sem falhas, 40 conquistas verificadas. As verificações de mapas originais têm 28 avisos e zero erros. Não foi possível instalar as dependências do Three.js/Vite neste ambiente; compilação e teste visual real de PC/celular pendentes. Balanceamento de todas as habilidades e de toda a campanha ainda não validado. A compatibilidade dos salvamentos de campanha foi preservada no código, mas não testada em navegador.
