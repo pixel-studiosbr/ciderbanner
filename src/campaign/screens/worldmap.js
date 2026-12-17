@@ -8,6 +8,7 @@ import { BATTLES, NODE, TOWN, MAP_IMG, CHAPTERS, ROADS, CH2_PROLOGUE, chapterInf
 import { nodeState, visibleNodes, nextStory, enemiesFor, recLevel, beginBattle, hire, nextHire, chapterDone, partyRecords, visibleTowns, shopStock, shopNext, newWares, regionOf, visibleRoads, chapterPending, enterChapter } from '../campaign.js';
 import { CLASSES, className } from '../progress.js';
 import { openOptions } from '../options.js';
+import { prefs } from '../../ui/prefs.js';
 
 const pos = (n) => ({ x: (n.x / MAP_IMG.w) * 100, y: (n.y / MAP_IMG.h) * 100 });
 
@@ -163,8 +164,10 @@ export async function show(el, arg, { go }) {
       place(n); await new Promise((r) => setTimeout(r, 650));
       const seenIntro = sv.seen[n.id + ':in'];
       const lines = n.kind === 'side' && seenIntro ? (n.repeatIntro || []) : n.intro;
+      const fluid = prefs().fluid && partyRecords(sv).length > 0;
+      if (fluid && (seenIntro || !lines.length)) return launch(sv, n.id);
       if (!lines.length) return go('formation', { battle: n.id });
-      return go('story', { battle: n.id, lines, then: 'formation' });
+      return go('story', { battle: n.id, lines, then: fluid ? 'depart' : 'formation' });
     }
   };
   const sys = async () => {

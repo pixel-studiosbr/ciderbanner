@@ -18,6 +18,7 @@ function rowsFor(page) {
     { kind: 'reset', label: "Restaurar áudio padrão", page },
   ];
   if (page === 'gameplay') return [
+    { id: 'fluid', label: 'Modo fluido', kind: 'toggle', list: onOff, desc: 'Entrada direta em batalha, equipe pronta, ações pelo tabuleiro e fim de turno automático. Desligue para recuperar as etapas manuais.' },
     { id: 'difficulty', label: "Dificuldade", kind: 'choice', list: P.DIFFICULTIES, desc: "História: inimigos 2 níveis abaixo e menos agressivos. Normal: equilíbrio original. Difícil: inimigos um nível acima e mais ousados. Vale a partir da próxima batalha." },
     { id: 'rewind', label: "Retroceder", kind: 'choice', list: P.REWINDS, desc: "Quantos turnos anteriores Retroceder (R) mantém. No modo História: sempre ilimitado." },
     { id: 'speed', label: "Velocidade da batalha", kind: 'choice', list: P.SPEEDS, desc: "Velocidade de caminhada, ataque e magia. F alterna x1 / x2 / x4 na batalha." },
@@ -27,7 +28,8 @@ function rowsFor(page) {
     { id: 'wrap', label: "Cursor circular", kind: 'toggle', list: onOff, desc: "Ao passar da última linha do menu, retorna à primeira." },
     { id: 'quickBoard', label: 'Atalhos no tabuleiro', kind: 'toggle', list: onOff, desc: 'Clique em um destino ou inimigo para abrir a prévia de movimento ou ataque; confirme para executar.' },
     { id: 'autoFacing', label: 'Direção automática', kind: 'toggle', list: onOff, desc: 'Ao encerrar o turno, fica voltado para o inimigo mais próximo. Desligue para escolher manualmente.' },
-    { id: 'autoRotate', label: "Rotação automática da câmera", kind: 'toggle', list: onOff, desc: "Gira a câmera durante uma habilidade quando o alvo está escondido atrás de um teto ou penhasco." },
+    { id: 'cinematicCamera', label: 'Câmera cinematográfica', kind: 'toggle', list: onOff, desc: 'Desligada: câmera estável, sem zoom ou giro automático durante a mira e ataques. Ligada: recupera a câmera original. Reabra a batalha para aplicar.' },
+    { id: 'autoRotate', label: "Rotação automática da câmera", kind: 'toggle', list: onOff, desc: "Gira a câmera durante habilidades se a câmera cinematográfica estiver ligada." },
     { kind: 'reset', label: "Restaurar jogabilidade padrão", page },
   ];
   if (page === 'display') return [

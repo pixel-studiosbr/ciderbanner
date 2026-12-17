@@ -89,7 +89,7 @@ export function runDeployment(g, { sfx = () => {}, hooks = {} } = {}) {
   // follow: 'soft' keeps a stepped cursor in view; true re-aims on the tile (a jump: Tab, a roster row)
   const setCursor = (x, z, follow = true) => {
     if (!map.at(x, z)) return; cur = { x, z }; player.cursor = { ...cur }; overlay.setCursor(x, z);
-    if (follow) camera.lookAt(battle.worldPos(x, z, 0.6), false, follow === 'soft' ? 'soft' : 'travel');
+    if (follow) { if (camera.tacticalStable) camera.followIfOutside(battle.worldPos(x, z, 0.6)); else camera.lookAt(battle.worldPos(x, z, 0.6), false, follow === 'soft' ? 'soft' : 'travel'); }
     onHover(cur);
   };
   // The status card names the unit under the cursor (ally or foe). It is also the camera's framing subject
@@ -181,7 +181,7 @@ export function runDeployment(g, { sfx = () => {}, hooks = {} } = {}) {
   const live = foes.filter((u) => !u.ko);
   if (live.length) { const ec = centre(live).c; const lead = live.slice().sort((a, b) => battle.worldPos(a.x, a.z).distanceTo(ec) - battle.worldPos(b.x, b.z).distanceTo(ec))[0]; ui.setActive(lead); camera.lookAt(ec); } else camera.lookAt(all.c);
   let touched = false; const touch = () => { touched = true; }; window.addEventListener('keydown', touch, { capture: true, once: true });
-  setTimeout(() => { window.removeEventListener('keydown', touch, true); if (!done && !touched && allies.length) { ui.setActive(null); camera.lookAt(centre(allies).c); } }, 1900);
+  setTimeout(() => { window.removeEventListener('keydown', touch, true); if (!camera.tacticalStable && !done && !touched && allies.length) { ui.setActive(null); camera.lookAt(centre(allies).c); } }, 1900);
   ui.setTurnOrder(battle.turnOrder()); ui.setObjective?.(battle.objectiveText()); ui.showObjective?.(true);
   renderPanel(); renderTip(); paint(null);
   requestAnimationFrame(() => { panel.classList.add('show'); tip.classList.add('show'); });

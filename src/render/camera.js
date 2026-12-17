@@ -233,7 +233,7 @@ export class BattleCamera {
   addTicker(fn) { this.tickers.add(fn); return () => this.tickers.delete(fn); }
   onSnap(fn) { this.snapListeners.add(fn); return () => this.snapListeners.delete(fn); }
   // ---- commands ----
-  rotate(dir) { this.yawIndex = (this.yawIndex + dir + YAW_STOPS) % YAW_STOPS; this.targetYaw += dir * YAW_STEP; this._clampFocus(this.targetFocus); }
+  rotate(dir) { this.yawIndex = ((this.yawIndex + dir) % YAW_STOPS + YAW_STOPS) % YAW_STOPS; this.targetYaw += dir * YAW_STEP; this._clampFocus(this.targetFocus); }
   togglePitch() { this.setPitch(this.pitchMode === 'low' ? 'high' : 'low'); }
   // tilting must not resize the world: keep the apparent scale, the way the genre's tilt toggle does. (Presets that set
   // targetPitch directly bypass this on purpose — 'high' is meant to be a whole-diorama high-angle frame.)
@@ -254,6 +254,20 @@ export class BattleCamera {
     this._aim = this._aim ? this._aim.copy(v) : v.clone();
     if (mode === 'soft' && !immediate) this._softFollow(v); else this._clampFocus(this.targetFocus.copy(v));
     if (immediate) { this.focus.copy(this.targetFocus); this.focusVel.set(0, 0, 0); }
+  }
+  // Follow only when the subject approaches the edge of the board view.
+  followIfOutside(v) {
+    if (!this.tacticalStable || this._stageFn?.()) { this.lookAt(v); return; }
+    const p = this.frameFraction(v);
+    if (p.x >= 0.18 && p.x <= 0.78 && p.y >= 0.18 && p.y <= 0.72) return;
+    this.lookAt(v);
+  }
+  pan(x, y) {
+    const yaw = this.targetYaw, pitch = this.targetPitch;
+    const v = this.targetFocus.clone();
+    v.x += Math.cos(yaw) * x - Math.sin(yaw) * y / Math.max(0.4, Math.sin(pitch));
+    v.z -= Math.sin(yaw) * x + Math.cos(yaw) * y / Math.max(0.4, Math.sin(pitch));
+    this.lookAt(v);
   }
   // deterministic view for presets: { yawIndex, pitch:'low'|'high', zoom, focus }
   applyView({ yawIndex, pitch, zoom, focus } = {}) {
@@ -303,8 +317,8 @@ export class BattleCamera {
     if (dt > 0) this._focusExplicit = false;   // only survives to the snap() in the same tick that named it
     for (const fn of this.tickers) { try { fn(dt); } catch (e) { console.error('camera ticker', e); } }
     if (dt > 0) {
-      [this.yaw, this.yawVel] = spring(this.yaw, this.yawVel, this.targetYaw, 12.5, 0.72, dt);          // slight overshoot settle
-      [this.pitch, this.pitchVel] = spring(this.pitch, this.pitchVel, this.targetPitch, 8.5, 0.85, dt);
+      [this.yaw, this.yawVel] = spring(this.yaw, this.yawVel, this.targetYaw, this.tacticalStable ? 9 : 12.5, this.tacticalStable ? 1.0 : 0.72, dt);          // slight overshoot settle
+      [this.pitch, this.pitchVel] = spring(this.pitch, this.pitchVel, this.targetPitch, 8.5, this.tacticalStable ? 1.0 : 0.85, dt);
       [this.zoom, this.zoomVel] = spring(this.zoom, this.zoomVel, this.targetZoom, 8.5, 1.0, dt);
       for (const k of ['x', 'y', 'z']) [this.focus[k], this.focusVel[k]] = spring(this.focus[k], this.focusVel[k], this.targetFocus[k], 9.5, 1.0, dt);
       // Ground floor EVERY frame: the spring path from A to B can pass over a ridge taller than either
@@ -329,12 +343,12 @@ export class BattleCamera {
     this.cam.position.copy(this.focus).addScaledVector(this._dir, DIST);
     this.cam.lookAt(this.focus);
     // a yaw turn breathes out a few percent and settles back; exactly zero once the turn has landed
-    const zoomEff = this.zoom / (1 + TURN_PULL * Math.abs(this.yaw - this.targetYaw));
+    const zoomEff = this.zoom / (1 + (this.tacticalStable ? 0 : TURN_PULL) * Math.abs(this.yaw - this.targetYaw));
     // offset focus: subject sits below centre (lower-middle third)
     const frameH = (this.cam.top - this.cam.bottom) / zoomEff;
     this.cam.position.addScaledVector(this._up, (this.frame.focusY - 0.5) * frameH);
     if (this.shake > 0) {
-      this.shakeClock += dt; const t = this.shakeClock, a = this.shake * shakeScale();   // OPTIONS hook: Display > Screen Shake (0-100%)
+      this.shakeClock += dt; const t = this.shakeClock, a = this.shake * shakeScale() * (this.tacticalStable ? 0.16 : 1);   // OPTIONS hook: Display > Screen Shake (0-100%)
       this.cam.position.addScaledVector(this._right, noise(t, 43, 0.3) * a).addScaledVector(this._up, noise(t, 37, 2.1) * a * 0.7);
       this.shake *= Math.pow(0.012, dt); if (this.shake < 0.004) this.shake = 0;
     }

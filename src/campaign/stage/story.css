@@ -25,3 +25,8 @@
 .st2-next { margin-top: 18px; font: var(--f-small); color: #d8cfb4; text-shadow: 1px 1px 0 #000; animation: st2-fade 1s 1.6s both; }
 .st2-next kbd { font: var(--f-small); padding: 0 5px; margin: 0 6px; color: #2a2418; background: linear-gradient(180deg, #efe8cf, #bdb497); border: 1px solid #1a150e; }
 @media (max-width: 800px) { .st2-fig { height: 30vh; bottom: 190px; } .st2-stats { grid-template-columns: repeat(2, auto); } }
+
+.story-controls {position:absolute;z-index:15;right:clamp(10px,3vw,36px);top:clamp(10px,3vh,28px);display:flex;gap:8px;}
+.story-controls button {border:1px solid #d1b77e;background:linear-gradient(#35445f,#19263e);color:#fff3d5;min-height:40px;padding:8px 14px;border-radius:3px;box-shadow:0 2px 8px #0008;font:var(--f-small);cursor:pointer;}
+.story-controls button:focus-visible {outline:2px solid #ffe5a2;}
+.story-controls button:hover {background:#655337;}

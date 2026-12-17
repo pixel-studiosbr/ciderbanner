@@ -113,7 +113,7 @@ export class Battle {
     this.active = u; this.moveSnap = null; const ev0 = this.engine.beginTurn(u); this.emit('turnStart', { unit: u });
     if (this.engine.turn === 1) { const o = this.objectiveText(); this.ui.objectiveBanner?.(o); }
     this.ui.setActive(u); this.ui.setTurnOrder(this.turnOrder());
-    this.camera.lookAt(this.worldPos(u.x, u.z, 0.6)); this.overlay.showActive(u.x, u.z);
+    this.camera.followIfOutside(this.worldPos(u.x, u.z, 0.6)); this.overlay.showActive(u.x, u.z);
     await this.play(ev0.filter((e) => e.type !== 'turnStart'));
     await sleep(350 / this.speed);
     if (u.ko) { /* died to poison at turn start */ }
@@ -162,7 +162,7 @@ export class Battle {
   undoMove(u) {
     if (!this.moveSnap || !this.engine.undoMove(u, this.moveSnap)) return false;
     this.moveSnap = null; const s = this.spriteOf(u); s.root.position.copy(this.worldPos(u.x, u.z)); s.facing = u.facing;
-    this.ui.setActive(u); this.camera.lookAt(this.worldPos(u.x, u.z, 0.6)); this.emit('undoMove', { unit: u }); return true;
+    this.ui.setActive(u); this.camera.followIfOutside(this.worldPos(u.x, u.z, 0.6)); this.emit('undoMove', { unit: u }); return true;
   }
   async useAbility(u, id, target) {
     const ab = ABILITIES[id]; if (!ab) return; const s = this.spriteOf(u);
@@ -179,7 +179,7 @@ export class Battle {
   }
   async resolveCharge(u) {
     const c = u.charging; const ab = ABILITIES[c.id]; const s = this.spriteOf(u);
-    this.ui.setActive(u); this.camera.lookAt(this.worldPos(c.target.x, c.target.z, 0.6)); await sleep(250 / this.speed);
+    this.ui.setActive(u); this.camera.followIfOutside(this.worldPos(c.target.x, c.target.z, 0.6)); await sleep(250 / this.speed);
     const ev = this.engine.resolveCharge(u);
     const land = ev.find((e) => e.type === 'land');
     if (land) { // wyrmlancer: drop from above onto the landing tile
@@ -390,7 +390,7 @@ export class Battle {
       U.setTurnOrder?.(this.turnOrder());
     } catch (e) { console.warn('rewind ui', e); }
     const next = s ? this.units.find((u) => u.id === s.unitId) : null;
-    if (next) { this.camera.lookAt(this.worldPos(next.x, next.z, 0.6)); this.overlay.showActive(next.x, next.z); }
+    if (next) { this.camera.followIfOutside(this.worldPos(next.x, next.z, 0.6)); this.overlay.showActive(next.x, next.z); }
     try { window.__GAME__?.invalidateShadows?.(); window.__GAME__?.cutaway?.snap?.(); } catch (e) { /* capture hooks optional */ }
   }
 }

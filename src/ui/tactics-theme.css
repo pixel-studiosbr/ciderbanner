@@ -1,0 +1,69 @@
+/* Cinderbanner — classic console tactics, shared campaign and combat furniture.
+   Preserve original layout, game state, fonts, team colours and status gauges. */
+:root {
+  --tac-paper:#e5ddc3; --tac-paper-bottom:#b9af92; --tac-navy:#18243b; --tac-navy-top:#36445f;
+  --tac-gold:#c7ad73; --tac-ink:#292a2d; --tac-muted:#665e50;
+  --tac-light:#f4ecd6; --tac-line:#786b50;
+}
+/* Light information windows: a warm manuscript face, navy labels, brass edges. */
+body #ui .win:not(#forecast):not(#menu):not(.slate), body .k-win:not(.slate) {
+  --pa:#e9e2cd; --pb:#d7cdb3; --pc:#b9af92; --edge:#39352c; --edge-in:#fff5d7; --edge-in2:#857656; --band:#c1ac7b;
+  --tabA:#384864; --tabB:#1a253b; --tab-ink:#fff0c5; --ink:#292a2d; --ink-dim:#665e50; --ink-hi:#f1e6ca; --ink-gold:#78551d;
+  background:linear-gradient(155deg,#e9e2cd,#d7cdb3 55%,#b9af92);
+  border:1px solid #655a46; border-radius:3px;
+  box-shadow:0 0 0 1px #292b32, inset 0 0 0 2px #e9d4a1, inset 0 0 0 3px #b6a581, 0 5px 14px #0006;
+  color:var(--ink); text-shadow:none;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+body #ui .win .tab, body .k-win .k-tab, body .k-win .op-head {
+  color:var(--tac-light); background:linear-gradient(90deg,#3d4c66,#1d2941); border:0;
+  border-bottom:1px solid #a79368; border-radius:1px; box-shadow:none;
+  text-shadow:0 1px 1px #0c1424; letter-spacing:.035em;
+}
+body #ui .tab.enemy, body .sg-say.foe .k-tab {color:#ffd3c3;background:linear-gradient(90deg,#753b3b,#382438);}
+/* Forecast and existing dark narrative plates use the same navy family. */
+body #ui #forecast, body .k-win.slate {
+  --pa:#38465f; --pb:#27354d; --pc:#172238; --edge:#a18e64; --edge-in:#e4ca91; --edge-in2:#162036;
+  --ink:#f4ecd6; --ink-dim:#bec5d1; --ink-gold:#ffe1a0; --ink-blue:#b5d9ef; --ink-red:#ffb4aa;
+  background:linear-gradient(155deg,#36445f,#18243b 75%,#101a2d); color:#f4ecd6;
+  border:1px solid #b7a16f; border-radius:3px; box-shadow:0 0 0 2px #111a29,inset 0 0 0 2px #45526b,0 5px 14px #0007;
+  text-shadow:0 1px 1px #101726; -webkit-font-smoothing:antialiased;
+}
+/* Every campaign menu (formation, jobs, shop, items, equipment, saves, options, pause). */
+body .k-win .k-item {border-radius:2px; transition:background-color .12s,color .12s;}
+body .k-win .k-item.sel, body .k-win .k-item:not(.dim):hover {
+  color:#fff0c5; background:linear-gradient(90deg,#6b5939,#34445f 48%,#26334b);
+  box-shadow:inset 2px 0 #e1c482,inset 0 0 0 1px #9f8b61;
+  text-shadow:0 1px 1px #121826;
+}
+body .k-win .k-item.sel.dim {color:#b9b6b0; background:#4e5663; box-shadow:inset 0 0 0 1px #8f9299;}
+body .k-win .k-item.sel .r, body .k-win .k-item:not(.dim):hover .r {color:#d4e6ff;}
+body .k-win .k-item.sel::before {animation:none; filter:drop-shadow(0 1px 1px #0008);}
+body .k-win .k-item:focus-visible {outline:2px solid #a17e36; outline-offset:1px;}
+/* Title and route commands: match the navy action window introduced in stage 1. */
+body #shell .t-menu.k-win, body #shell .wm-cmd.k-win, body #ui #menu {
+  --ink:#f4ecd6; --ink-dim:#aeb7c9; --ink-blue:#beddf5; --ink-gold:#f3d99d; --tab-ink:#fff0c5;
+  color:#f4ecd6; background:linear-gradient(155deg,#36445f,#18243b 68%,#101a2d);
+  border:1px solid #c7ad73; border-radius:3px; box-shadow:0 0 0 2px #111a29,inset 0 0 0 2px #45526b,0 6px 18px #0008;
+  text-shadow:0 1px 1px #0c1424;
+}
+body #shell :is(.t-menu,.wm-cmd) .k-item {color:#f4ecd6;}
+body #shell :is(.t-menu,.wm-cmd) .k-item.dim {color:#aeb7c9;}
+body #shell :is(.t-menu,.wm-cmd) .k-item .r {color:#bcd6eb;}
+body #ui #menu .item.sel {background:linear-gradient(90deg,#665637,#35415b);color:#fff4cb;}
+/* Common controls / indicators; don't replace portraits or recolour team/status markers. */
+body .k-win .op-pane {background:#aaa18b33;border-color:#9b8b6e;box-shadow:inset 0 1px 3px #413c2b24;}
+body .k-win .op-pages .k-item.cur:not(.sel) {box-shadow:inset 3px 0 #9c773c;color:#76521d;}
+body .k-win .k-bar, body #ui .srow .bar {border-radius:2px;}
+body .k-pausebtn {background:linear-gradient(#3e4d68,#1a253d);border:1px solid #c7ad73;border-radius:3px;box-shadow:0 2px 7px #0008;color:#f4ecd6;}
+body .pixel-dialog {color:#f4ecd6;background:linear-gradient(150deg,#35435c,#18243b);border:1px solid #c7ad73;border-radius:4px;box-shadow:0 0 0 2px #111a29,inset 0 0 0 2px #45526b,0 10px 42px #000a;}
+body .pixel-dialog .pixel-header {border-color:#9c895e;}
+body .pixel-dialog button {background:#263650;border-color:#8e927e;border-radius:2px;}
+body .pixel-dialog button:hover,body .pixel-dialog button:focus-visible {background:#635337;outline:1px solid #e4c783;}
+body .pixel-dialog :is(.pixel-tabs .active,.pixel-btn.primary) {background:#d4b779;color:#202737;}
+body .pixel-dialog :is(input,select,.pixel-medal) {background:#142038;border-color:#66738a;border-radius:2px;}
+body .pixel-dialog .pixel-medal.earned {border-color:currentColor;}
+/* Restore the paper colour on original dialogue tails. */
+body .sg-say.above .sg-tail::after {border-top-color:#b9af92;}
+body .sg-say.below .sg-tail::after {border-bottom-color:#e9e2cd;}
+@media(prefers-reduced-motion:reduce){body .k-win .k-item{transition:none;}}

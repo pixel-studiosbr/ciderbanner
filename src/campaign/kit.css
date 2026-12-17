@@ -205,7 +205,6 @@ body.k-picking .k-manual .k-body { display: none; }
 body.k-picking .k-manual .k-tab::after { content: ' \25B8'; }
 body .k-manual .k-man .keys { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
 
-
 /* ========================================================================== */
 /* FFT THEME OVERRIDE — campaign / world map / formation / shops / save       */
 /* ========================================================================== */

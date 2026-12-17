@@ -86,7 +86,7 @@ export function sceneCamera(cam) {
     // of an in-battle line; `other` = a second body that should read too). Props are left to the roof cutaway. Returns
     // the turn in stops (0 = none), so the caller can turn back with rotate(-k) when the line is over.
     reveal(u, other = null) {
-      const C = typeof window !== 'undefined' ? window.__CINE__ : null; if (!u || !C?.bestYawOffset || C.state?.locked) return 0;
+      const C = typeof window !== 'undefined' ? window.__CINE__ : null; if (cam.tacticalStable || !u || !C?.bestYawOffset || C.state?.locked) return 0;
       let k = 0; try { k = C.bestYawOffset(other || u, u, cam.yawIndex, cam.targetPitch, { props: false }); } catch { k = 0; }
       if (k) cam.rotate(k); return k;
     },
@@ -104,6 +104,8 @@ export function sceneCamera(cam) {
 
 export async function init(ctx) {
   const { battle, camera, MAP } = ctx; if (!battle || !camera) return;
+  const calm = !prefs().cinematicCamera;
+  camera.tacticalStable = calm;
   // ---- bounds + silhouette: what the lens must contain ----
   // Only what is actually VISIBLE counts. Tile tops (plus head room for a unit) and the cliff faces come from MAP;
   // every prop contributes its real world bounding box straight out of the scene graph, so houses, towers, arches
@@ -147,7 +149,8 @@ export async function init(ctx) {
   camera.setBounds(new THREE.Vector3(0, baseY, 0), new THREE.Vector3(MAP.w, topY, MAP.d));
   camera.setFitPoints(pts);
   camera.setHeightSampler((x, z) => { const t = MAP.at(Math.floor(THREE.MathUtils.clamp(x, 0, MAP.w - 1)), Math.floor(THREE.MathUtils.clamp(z, 0, MAP.d - 1))); return t ? t.h * HSTEP : 0; });
-  const GAMEPLAY_ZOOM = Math.round(2 * camera._fitHalfHeight(PITCH.low) / VIEW_H * 100) / 100;
+  const GAMEPLAY_ZOOM = calm ? clamp(2 * camera._fitHalfHeight(PITCH.low) / 12.5, 1.0, 1.35) : Math.round(2 * camera._fitHalfHeight(PITCH.low) / VIEW_H * 100) / 100;
+  if (calm) camera.setFrame({ focusY: 0.55, hudTop: 0.08, hudBottom: 0.22, chrome: [] });
 
   // Aim just above the FEET, not the chest: frame.focusY is a promise about where the unit STANDS (CRITIQUE_R2
   // rank 6b). The old 0.7 lift pushed the feet ~0.09 of the frame below focusY at play zooms, which is most of
@@ -286,6 +289,7 @@ export async function init(ctx) {
   const CINE_HIDDEN = ['unit-card', 'forecast', 'turn-order', 'announce', 'menu', 'objective'];   // ui.css #ui.cine
   let chromeKey = '';
   const syncChrome = (w, h) => {
+    if (calm) return;
     const rects = [], cineRects = [];
     if (typeof document !== 'undefined') {
       const vis = (el) => { const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && +cs.opacity >= 0.05; };
@@ -364,6 +368,7 @@ export async function init(ctx) {
   // / scenarioFocus / ability pull) names the actor anyway, so this only decides who is pinned when a
   // hardcoded preset point (wide/high/rot aim at the map centre) is the caller's aim.
   camera.setSubjectAnchor(() => {
+    if (calm) return null;
     // R7: while an ability pair is on stage, the anchor is whichever of actor / target sits LOWER in the frame,
     // so the band [0.55, 0.70] keeps BOTH above the bottom cards (the other one is higher by construction).
     // Round 6 anchored the actor alone, and a target nearer the lens landed under the unit card.
@@ -513,6 +518,7 @@ export async function init(ctx) {
   let aimSig = '', aimIdle = 0;
   camera.addTicker((dt) => {
     if (locked()) return;
+    if (calm) return; // Cursor movement must not steer the camera.
     const a = stageActive() ? null : aimNow();
     if (!a) {
       if (state.aimShot) {
@@ -538,7 +544,7 @@ export async function init(ctx) {
     if (Math.abs(z - camera.targetZoom) > camera.targetZoom * 0.04) camera.setZoom(z);
     camera.lookAt(new THREE.Vector3(shot.key[0], shot.key[1], shot.key[2]));
   });
-  const ownStageFn = () => (stageActive() ? stagePts(state.pair) : aimStage() || deployStage());
+  const ownStageFn = () => calm ? null : (stageActive() ? stagePts(state.pair) : aimStage() || deployStage());
   camera.setStageFn?.(ownStageFn);
   // R18 SCENE TWO-SHOT (review17 P3 / wow #1): a staged scene publishes { key, must: speaker, opt: listener } through the
   // stage hook; the listener used to join only if it happened to fit at the speaker's zoom. When the pair fits at no
@@ -557,6 +563,7 @@ export async function init(ctx) {
   });
   let depWas = false;
   camera.addTicker(() => {
+    if (calm) return;
     const st = deployStage(); const on = !!st;
     if (on && !locked()) { const z = camera.zoomToContain([st.key, ...st.must], 0.04); if (Number.isFinite(z) && z < camera.targetZoom - 1e-3) camera.setZoom(Math.max(z, 0.92)); if (!depWas && camera._aim) camera.lookAt(camera._aim.clone()); }
     depWas = on;
@@ -573,10 +580,11 @@ export async function init(ctx) {
     return z;
   };
 
-  state.stageFit = () => { if (!stageActive() || state.cinePushed) return;   // SPECT15: a cinematic push-in owns the lens until release
+  state.stageFit = () => { if (calm || !stageActive() || state.cinePushed) return;   // SPECT15: a cinematic push-in owns the lens until release
     const z = stageZoom(state.pair, camera.targetZoom); if (z < camera.targetZoom - 1e-3) camera.setZoom(z); };
 
   camera.setSubjectPoints(() => {
+    if (calm) return [];
     const out = [];
     for (const u of battle.units) {
       if (u.hp <= 0) continue;
@@ -631,18 +639,23 @@ export async function init(ctx) {
     if (s) camera.lookAt(s);
   });
 
-  battle.on('turnStart', ({ unit }) => { if (!locked()) state.pair = null; if (locked()) return; clearTimer(); stopFollow(); state.locked = false; camera.setZoom(state.zoomBase); camera.lookAt(mark(pos(unit))); });
+  battle.on('turnStart', ({ unit }) => { if (!locked()) state.pair = null; if (locked()) return; clearTimer(); stopFollow(); state.locked = false; if (calm) return; camera.setZoom(state.zoomBase); camera.lookAt(mark(pos(unit))); });
   battle.on('moveStart', ({ unit }) => {
     if (locked()) return;
-    stopFollow(); state.locked = false; camera.setZoom(state.zoomBase);
+    stopFollow(); state.locked = false; if (calm) return; camera.setZoom(state.zoomBase);
     state.follow = camera.addTicker(() => camera.lookAt(spritePos(unit), false, 'soft'));
   });
-  battle.on('moveEnd', ({ unit }) => { if (locked()) return; stopFollow(); camera.lookAt(mark(pos(unit))); });
+  battle.on('moveEnd', ({ unit }) => { if (locked()) return; stopFollow(); if (calm) { camera.followIfOutside(pos(unit)); return; } camera.lookAt(mark(pos(unit))); });
   battle.on('abilityStart', ({ unit, ability, target, reaction, id }) => {
     const tu = ability?.self ? unit : unitAt(target) || unit;
     const tile = ability?.self ? { x: unit.x, z: unit.z } : target ? { x: target.x, z: target.z } : { x: unit.x, z: unit.z };
     if (!reaction || !state.pair) state.pair = { actor: unit, target: tu, tile, ability, id, live: !locked() };
     state.aimShot = null;
+    if (calm && !locked()) {
+      clearTimer(); stopFollow();
+      if (!reaction) camera.followIfOutside(battle.worldPos(tile.x, tile.z, 0.7));
+      return;
+    }
     if (locked()) {
       // R18: a capture lens (spell:<summon> scenarios) snapped BEFORE the summon was cast, so it framed the caster/target
       // only; the summon shot is a pure function of the pair and the lens yaw, so the pinned lens is re-solved to it
@@ -685,7 +698,7 @@ export async function init(ctx) {
     { let wd = 4.5 / (battle.speed || 1), cap = 9; const fxBusy = () => { const fx = ctx.vfx; return creatureOn() || !!(fx && fx._hero != null && fx.time < fx._hero + 0.3); };
       const stop = camera.addTicker((dt) => { wd -= dt; cap -= dt; if (wd > 0 || (fxBusy() && cap > 0)) return; stop(); if (state.pullTimer === stop) state.pullTimer = null; if (state.pair) state.pair.live = false; camera.setZoom(state.zoomBase); if (state.yawOff) { camera.rotate(-state.yawOff); state.yawOff = 0; } camera.lookAt(camera._aim || pos(unit)); }); state.pullTimer = stop; }
   });
-  battle.on('impact', () => { const pr = state.pair; if (!pr || pr.beat !== 'actor') return; pr.beat = 'target'; if (locked() || !pr.live) return; const tt = pr.tile || pr.target; if (tt) camera.lookAt(mark(battle.worldPos(tt.x, tt.z, 0.2))); });
+  battle.on('impact', () => { if (calm) return; const pr = state.pair; if (!pr || pr.beat !== 'actor') return; pr.beat = 'target'; if (locked() || !pr.live) return; const tt = pr.tile || pr.target; if (tt) camera.lookAt(mark(battle.worldPos(tt.x, tt.z, 0.2))); });
   // Spell/landing shake comes from the effect's own beat (detonation, thunder, quake, jump landing, KO thud) via
   // vfx.onShake, not from 'impact', which fires ~0.3 s before a fireball actually lands.
   ctx.vfx?.onShake?.(({ amp }) => { if (locked()) return; camera.shake = Math.max(camera.shake, Math.min(0.4, amp)); });
@@ -694,7 +707,7 @@ export async function init(ctx) {
   // KO'd unit left the frame while it was still going down)
   battle.on('ko', () => { if (locked()) return; camera.shake = Math.max(camera.shake, 0.34); if (stageActive()) state.koHold = 1.0; });
   battle.on('abilityEnd', ({ unit, reaction }) => {
-    clearTimer(); if (locked()) return;                        // a preset owns the lens right now: do not re-zoom it
+    clearTimer(); if (calm) { if (state.pair) state.pair.live = false; return; } if (locked()) return;                        // a preset owns the lens right now: do not re-zoom it
     // R12: the pull-out waits for the effect's own aftermath (hero beat + 0.5 s on the EFFECT clock), not just a
     // wall-clock 380 ms: abilityEnd lands ~0.5 s after impact, so the lens used to leave while the Fire was still
     // at full burn. Counted in camera dt, so it stays in step with the effect however slow the frame loop is.
@@ -707,7 +720,7 @@ export async function init(ctx) {
     });
     state.pullTimer = stop;
   });
-  battle.on('victory', () => { if (locked()) return; clearTimer(); stopFollow(); state.subject = null; camera.setZoom(1.0); camera.lookAt(camera.fitCenter()); });
+  battle.on('victory', () => { if (locked()) return; clearTimer(); stopFollow(); state.subject = null; if (calm) return; camera.setZoom(1.0); camera.lookAt(camera.fitCenter()); });
   // ---- SPECT15 CINEMATIC TIER: camera push-in + grade shift around a big spell (vfx/cine.js decides the tier) ----
   // vfx.onCine 'start' arrives from play() (the gather beat begins), 'impact' on the hit. The grade timeline runs on
   // the EFFECT clock (vfx.time), so a capture held at the effect's hero beat shows exactly that beat's grade, and a
@@ -718,6 +731,7 @@ export async function init(ctx) {
   ctx.vfx?.onCine?.((e) => {
     if (e.phase === 'start') {
       cine.e = e; cine.skipAt = null; cine.pushed = false; state.cinePushed = false;
+      if (calm) return; // Keep spell effects and HUD timing, not cinematic zoom.
       // push in on the victim (the stage keeps it inside the HUD-free rect); an area that no longer fits crops
       // at the edges, the victim never does -- the moment is about the target, the field comes back at release
       const sst = !locked() && stageActive() && summonIdOf(state.pair) ? stagePts(state.pair) : null;

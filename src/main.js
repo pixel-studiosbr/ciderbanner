@@ -1,5 +1,6 @@
 import { init as initPixel, played as pixelPlayed } from './pixel/service.js';
 import './pixel/pixel.css';
+import './ui/tactics-theme.css';
 void initPixel();
 // Entry router. The capture harness, the editor's playtest and every probe open the game with a query string
 // (?mode=, ?map=, ?scenario=, ?battle=1, ?auto=, ?seed=, ...): any key other than ?screen= boots straight into the

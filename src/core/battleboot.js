@@ -113,9 +113,10 @@ cutaway.setProvider(() => {
 // a field that appears/changes during live play re-solves the current aim (springs ease it) so the acting unit's
 // range is lifted clear of the bottom cards. Captured presets re-solve on their own snap.
 const fieldPts = () => { const o = []; for (const k of overlay.group.children) if (k.renderOrder === 3 && k.isMesh) o.push([k.position.x, k.position.y, k.position.z]); return o; };
-camera.setFieldPoints(fieldPts);
+camera.setFieldPoints(camera.tacticalStable ? null : fieldPts);
 let fieldN = -1, fieldSx = NaN;   // PERF r11: two numbers, not a signature string built every frame
 camera.addTicker(() => {
+  if (camera.tacticalStable) return;
   const k = overlay.group.children; let n = 0, sx = 0; for (const c of k) if (c.renderOrder === 3) { n++; sx += c.position.x * 31 + c.position.z; }
   if (n === fieldN && sx === fieldSx) return; fieldN = n; fieldSx = sx;
   if (n && camera._aim && !window.__CINE__?.state?.locked) camera.lookAt(camera._aim.clone());
@@ -135,8 +136,21 @@ if (mode === 'play' && !camp) import('../campaign/kit.css').then(() => import('.
   }, true);
 })).catch((e) => console.warn('rewind unavailable', e));
 
-window.addEventListener('keydown', (e) => { if (e.key === 'q') camera.rotate(camera.yawIndex % 2 ? 1 : 2); if (e.key === 'e') camera.rotate(camera.yawIndex % 2 ? -1 : -2); /* the genre's four dimetric views: 90-degree turns between even stops */ if (e.key === 't') camera.togglePitch(); if (e.key === ' ' && !camp) { battle.auto = !battle.auto; if (battle.auto) battle.run(); } if (e.key === '=' || e.key === '+') camera.setZoom(camera.targetZoom * 1.2); if (e.key === '-') camera.setZoom(camera.targetZoom / 1.2); });
-window.addEventListener('wheel', (e) => camera.setZoom(camera.targetZoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+window.addEventListener('keydown', (e) => { if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || '') || document.querySelector('.k-overlay, .pixel-dialog[open]') || document.body.classList.contains('sg-scene')) return; if (e.key === 'q') camera.rotate(camera.yawIndex % 2 ? 1 : 2); if (e.key === 'e') camera.rotate(camera.yawIndex % 2 ? -1 : -2); /* the genre's four dimetric views: 90-degree turns between even stops */ if (e.key === 't') camera.togglePitch(); if (e.key === ' ' && !camp) { battle.auto = !battle.auto; if (battle.auto) battle.run(); } if (e.key === '=' || e.key === '+') camera.setZoom(camera.targetZoom * 1.2); if (e.key === '-') camera.setZoom(camera.targetZoom / 1.2); });
+// Only the actual battlefield owns wheel zoom; scrolling menus must never move the lens.
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (e.deltaY) camera.setZoom(camera.targetZoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: false });
+// Manual pan: Alt + arrows, or middle mouse drag. Does not select a tile or consume a turn.
+window.addEventListener('keydown', (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) return;
+  if (document.querySelector('.k-overlay, .pixel-dialog[open]') || document.body.classList.contains('sg-scene')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const n = 0.85; camera.pan((e.key === 'ArrowRight' ? n : e.key === 'ArrowLeft' ? -n : 0), (e.key === 'ArrowUp' ? n : e.key === 'ArrowDown' ? -n : 0));
+}, true);
+let panPointer = null;
+canvas.addEventListener('pointerdown', (e) => { if (e.button !== 1) return; e.preventDefault(); panPointer = e.pointerId; canvas.setPointerCapture?.(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => { if (panPointer !== e.pointerId) return; const scale = 2 * camera._fitHalfHeight(camera.targetPitch) / camera.targetZoom / Math.max(1, canvas.clientHeight); camera.pan(-e.movementX * scale, e.movementY * scale); });
+for (const ev of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(ev, (e) => { if (panPointer === e.pointerId) panPointer = null; });
+
 window.addEventListener('resize', () => { pipeline.resize(innerWidth, innerHeight); camera.setAspect(innerWidth / innerHeight); });
 
 // ---- PERF r7: static-scene bookkeeping, done once instead of every frame --------------------------------------

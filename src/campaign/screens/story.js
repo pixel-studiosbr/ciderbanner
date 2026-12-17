@@ -18,7 +18,7 @@ export async function show(el, arg, { go }) {
   const b = NODE[arg?.battle]; let lines = arg?.lines || []; setScene('story');
   const sv = loadSave(); const S = b ? STAGE[b.id] : null;
   // Staged nodes: the dialogue is acted out on the map (stage/director.js); keep the narration here.
-  if (S?.intro && !arg?.epilogue && !arg?.noSeen) lines = lines.filter(([w]) => w === 'narrator');
+  if (S?.intro && !arg?.epilogue && !arg?.noSeen && !arg?.fullIntro) lines = lines.filter(([w]) => w === 'narrator');
   // ...and after a staged outro, only the lines the field scene did not already play
   if (S?.outro && arg?.epilogue && sv?.seen?.[b.id + ':stageout']) lines = lines.filter((l, i) => !(S.outro || []).some((o) => (o[0] === 'narr' || o[0] === 'line') && o[1] === i));
   const finale = arg?.then === 'end'; if (finale) lines = lines.filter((l) => !isEndLine(l));
@@ -26,13 +26,13 @@ export async function show(el, arg, { go }) {
   el.innerHTML = `<div class="st2-bg${real ? '' : ' region'}" style="background-image:url(${bg})"></div><div class="st2-shade"></div>
     <img class="st2-fig l" alt=""><img class="st2-fig r" alt="">
     <div class="st-card"><small>${arg?.epilogue ? "Desfecho" : arg?.prologue ? `Capítulo ${CHAPTER.roman} &middot; ${esc(CHAPTER.name)}` : b?.kind === 'side' ? "Escaramuça" : `Capítulo ${CHAPTER.roman}`}</small><span>${esc(b?.name || '')}</span></div>
-    <div class="k-hint st-hint"><kbd>Enter</kbd>Próximo<kbd>Esc</kbd>Pular</div>`;
+    <div class="story-controls"><button type="button" data-story="skip">Pular cena</button><button type="button" data-story="next">Continuar ›</button></div>`;
   const card = el.querySelector('.st-card'); const figs = { l: el.querySelector('.st2-fig.l'), r: el.querySelector('.st2-fig.r') };
   let alive = true; let off = null; let ending = false;
   const box = h('div', 'st-box'); el.appendChild(box);
   const finish = async () => {
     if (!alive || ending) return; ending = true; if (!finale) off?.();
-    if (sv && b && !arg?.noSeen) { sv.seen[b.id + (arg?.epilogue ? ':out' : ':in')] = 1; writeSave(sv, { backup: false }); }
+    if (sv && b && !arg?.noSeen) { sv.seen[b.id + (arg?.epilogue ? ':out' : ':in')] = 1; if (arg?.fullIntro) sv.seen[b.id + ':stage'] = 1; writeSave(sv, { backup: false }); }
     if (finale) { await chapterCard(el, b); off?.(); alive = false; return afterFinale(); }
     alive = false;
     if (arg?.then === 'formation') return go('formation', { battle: b.id });
@@ -68,7 +68,7 @@ export async function show(el, arg, { go }) {
   };
   let cardNext = null;
   off = pushKeys((k) => { if (k === 'ok') next(); else if (k === 'back') { if (ending) cardNext?.(); else { sfx('cancel'); finish(); } } else return false; });
-  el.addEventListener('click', () => { if (alive) next(); });
+  el.addEventListener('click', (e) => { if (!alive) return; if (e.target.closest('[data-story=skip]') && !ending) { finish(); return; } next(); });
   await sleep(250); card.classList.add('in');
   await new Promise((r) => { endCard = r; setTimeout(r, lines.length ? 1300 : 1800); }); carding = false; if (!alive) return;
   card.classList.add('up');

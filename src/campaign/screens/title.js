@@ -7,6 +7,8 @@ import { loadSave, eraseSave } from '../save.js';
 import { newGame } from '../campaign.js';
 import { BATTLES, CHAPTER } from '../data.js';
 import { openOptions } from '../options.js';
+import { prefs } from '../../ui/prefs.js';
+import { OPENING } from '../opening.js';
 
 export async function show(el, _arg, { go }) {
   setScene('title');
@@ -40,7 +42,7 @@ export async function show(el, _arg, { go }) {
       }
       eraseSave(); played(); const s = newGame(); m.release();
       const first = BATTLES[0];
-      return go('story', { battle: first.id, lines: first.intro, then: 'formation', prologue: true, save: s });
+      return go('story', { battle: first.id, lines: prefs().fluid ? OPENING : [first.intro[0], OPENING[1], ...first.intro.slice(1)], then: prefs().fluid ? 'depart' : 'formation', prologue: true, fullIntro: prefs().fluid, save: s });
     }
     if (it.id === 'pixel-id' || it.id === 'pixel-medals') { m.release(); await openPixel(it.id === 'pixel-id' ? 'id' : 'medals'); return build(); }
     if (it.id === 'options') { m.release(); await openOptions(); build(); }

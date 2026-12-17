@@ -1,0 +1,7 @@
+CINDERBANNER — MODO FLUIDO + PROLOGO
+
+Extraia na raiz do projeto Vite que ja possui a versao PT-BR + Pixel ID. Substitua os arquivos correspondentes e mantenha os demais. Este pacote cumulativo combina as correcoes anteriores de mapas, casas, tema e camera com os novos gestos e a jogabilidade fluida. Nao substitua Firebase nem apague o salvamento.
+
+Novo Jogo: prologo e entrada direta com equipe pronta. A formacao continua acessivel no mapa. Em Opcoes > Jogabilidade, desative Modo fluido para recuperar as etapas manuais; dificuldade e velocidade sao independentes. Novas preferencias: Historia e velocidade Rapida. Preferencias existentes de dificuldade/velocidade mantidas.
+
+Testes: npm test, sintaxe JS e gestos simulados. Build e teste visual WebGL/mobile nao executados.

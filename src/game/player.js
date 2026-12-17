@@ -4,7 +4,8 @@ import { screenToTile } from '../render/camera.js';
 import { ABILITIES, CLASSES, STATUS, REACTIONS, SUPPORTS, MOVEMENTS, COUNTER_REACTIONS, effectTiles, targetTiles, computeEffect, hitChance, stat, abilityInfo, abilityCT, abilityRange, weaponRange, isRanged, isShaped, facingFrom } from './rules.js';
 import { SKILLSET } from './data.js';
 import { threatCount, strikeZone, decide as aiDecide } from './ai.js';
-import { prefs } from '../ui/prefs.js';   // Options: end-turn prompt, confirm actions
+import { prefs } from '../ui/prefs.js';
+import { installTouch } from '../ui/touch-controls.js';   // Options: end-turn prompt, confirm actions
 // Remapped keys arrive here as the keys below: src/ui/prefs.js re-dispatches them before this listener runs.
 // Human controller for team A, in the classic tactics command idiom:
 //   Menu: Move (becomes "Undo Move" after walking, until you act) / Act / Wait / Status / Auto-battle.
@@ -31,14 +32,18 @@ export class PlayerController {
     // Coalesce mouse motion to one expensive board/forecast update per frame; clicks always use fresh coordinates.
     let pending = null, frame = 0;
     const clearPending = () => { if (frame) cancelAnimationFrame(frame); frame = 0; pending = null; };
-    canvas.addEventListener('pointermove', (e) => { pending = e; if (!frame) frame = requestAnimationFrame(() => { frame = 0; const q = pending; pending = null; if (q) point(q); }); });
-    canvas.addEventListener('pointerleave', () => { clearPending(); this.hover = null; });
-    canvas.addEventListener('click', (e) => {
+    canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; pending = e; if (!frame) frame = requestAnimationFrame(() => { frame = 0; const q = pending; pending = null; if (q) point(q); }); });
+    canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; clearPending(); this.hover = null; });
+    const activate = (e) => {
+      if (window.__CAMPAIGN__?.paused || window.__CAMPAIGN__?.staging) return;
       clearPending(); point(e);
       if (this.pick && this.hover) this.pick(this.hover);
       else if (!this.pick && this.confirmFn) this.confirmFn();
       else if (this.hover && this.ui.menuItems && this.quickBoard) this.quickBoard(this.hover);
-    });
+    };
+    let lastTouch = -Infinity;
+    canvas.addEventListener('click', e => { if (performance.now() - lastTouch > 700 && e.pointerType !== 'touch') activate(e); });
+    installTouch(this, canvas, e => { lastTouch = performance.now(); activate(e); }, () => { lastTouch = performance.now(); clearPending(); });
     canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); this.cancel?.(); });
     // Registered before src/main.js's own keydown (the controller is built first), so a confirm on Space during a
     // player turn can stop the same key from also toggling auto-battle there.
@@ -54,7 +59,7 @@ export class PlayerController {
     const k = e.key; const menuOpen = !!this.ui.menuItems;
     if (k === 'Shift') { if (!e.repeat) this.fastForward(true); return; }
     if ((k === 'v' || k === 'V') && !e.repeat) { this.toggleHeat(); return; }
-    if ((k === 'f' || k === 'F') && !e.repeat) { this.fastForward(false); const i = SPEEDS.indexOf(this.battle.speed); this.battle.speed = SPEEDS[(i + 1) % SPEEDS.length] || 1; this.ui.setSpeed?.(this.battle.speed); this.ui.announce(`Velocidade da batalha ×${this.battle.speed}`); return; }
+    if ((k === 'f' || k === 'F') && !e.repeat) { this.fastForward(false); this.battle.speed = SPEEDS.find(v => v > this.battle.speed) || SPEEDS[0]; this.ui.setSpeed?.(this.battle.speed); this.ui.announce(`Velocidade da batalha ×${this.battle.speed}`); return; }
     if (k === 'Escape' || k === 'Backspace' || k === 'x' || k === 'X') { if (this.cancel) { e.preventDefault(); this.cancel(); } return; }
     if (k === 'Enter' || (k === ' ' && this.busyTurn)) {
       if (this.busyTurn) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -113,10 +118,11 @@ export class PlayerController {
     let tile = pickMapTile(this.battle.map, this.ray.ray.origin, this.ray.ray.direction);
     // During targeting, a click on the visible body of a valid unit should select its feet, not the tile behind its head.
     // Never do this during movement: a destination is always picked from the actual board surface.
-    if (this.pickMode === 'target' && this.validPick) {
+    const bodyTargets = this.pickMode === 'target' ? this.validPick : (prefs().fluid && this.quickBoard && this.busyTurn && this.battle.engine.canAct(this.busyTurn) ? this.quickAttackSet : null);
+    if (bodyTargets) {
       let nearest = Infinity;
       for (const u of this.battle.units) {
-        if (u.removed || u.airborne || !this.validPick.has(`${u.x},${u.z}`)) continue;
+        if (u.removed || u.airborne || !bodyTargets.has(`${u.x},${u.z}`)) continue;
         const s = this.battle.spriteOf(u); if (!s?.mesh || !s.root.visible) continue;
         s.root.updateWorldMatrix(true, true);
         const f = s.meta.frames[s.frame]; if (!f) continue;
@@ -148,7 +154,7 @@ export class PlayerController {
     const E = this.battle.engine, ab = ABILITIES.attack;
     return targetTiles(u, this.battle.map, ab).filter((t) => {
       const m = this.battle.map.at(t.x, t.z);
-      return m && !m.void && E.victims(u, ab, t).length > 0;
+      return m && !m.void && E.victims(u, ab, t).some(v => !v.ko && E.teamOf(v) !== E.teamOf(u));
     });
   }
   unitAt(x, z) { return this.battle.units.find((u) => !u.removed && !u.airborne && u.x === x && u.z === z); }
@@ -210,7 +216,7 @@ export class PlayerController {
       this.overlay.clear(); this.overlay.showActive(u.x, u.z); this.overlay.showFacing(0, 0, null); if (this.heatOn) this.paintHeat();
       const canMove = E.canMove(u), canAct = E.canAct(u); const undo = u.moved && !u.acted && !u.charging && !!b.moveSnap;
       this.previewStrip({ reset: this.waitReset(u) });
-      const attacks = canAct && abilityInfo(u, 'attack').usable ? this.attackTargets(u) : [];
+      const attacks = canAct && abilityInfo(u, 'attack').usable ? this.attackTargets(u) : []; this.quickAttackSet = new Set(attacks.map(t => `${t.x},${t.z}`));
       const skills = u.abilityList.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].hidden && !ABILITIES[id].item);
       const consumables = u.abilityList.filter((id) => ABILITIES[id]?.item && !ABILITIES[id].hidden);
       const items = [
@@ -223,14 +229,15 @@ export class PlayerController {
       ];
       // At the command menu, hovering another unit shows its card and, for an enemy, where it can walk next turn (red)
       // and the ring its weapon / skills reach beyond that (orange): together, every tile it can strike.
-      this.onHover = (h) => { this.showHoverCard(h); this.overlay.clear(); this.overlay.showActive(u.x, u.z); const v = h && this.unitAt(h.x, h.z);
+      if (prefs().fluid) { if (canMove) this.overlay.showMove(E.reach(u).tiles); if (attacks.length) this.overlay.showTarget(attacks); this.ui.announce('Azul: mover · Vermelho: atacar'); }
+      this.onHover = (h) => { this.showHoverCard(h); if (prefs().fluid) return; this.overlay.clear(); this.overlay.showActive(u.x, u.z); const v = h && this.unitAt(h.x, h.z);
         if (v && !v.ko && E.teamOf(v) !== E.teamOf(u)) { const zn = strikeZone(E, v); this.overlay.showThreat(zn.walk, zn.strike); } };
       // the CT strip follows the highlighted command: Move / Act / Wait each show where this unit's next turn lands
-      const onSel = (it) => { const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
+      const onSel = (it) => { if (prefs().fluid) return; const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
       // Board shortcuts open a preview, never commit a move/attack on the first click.
       let shortcut = null;
       this.quickBoard = (h) => {
-        if (!prefs().quickBoard || this.ui.statusOpen) return;
+        if (!(prefs().fluid || prefs().quickBoard) || this.ui.statusOpen) return;
         const v = this.unitAt(h.x, h.z);
         const attack = v && E.teamOf(v) !== E.teamOf(u) && attacks.some((t) => t.x === h.x && t.z === h.z);
         const move = !v && canMove && E.reach(u).tiles.some((t) => t.x === h.x && t.z === h.z);
@@ -247,7 +254,7 @@ export class PlayerController {
       if (choice.id === 'status') { await this.statusView(u); continue; }
       if (choice.id === 'wait') {
         // Ending a turn that could still act is usually a slip of the Enter key: ask once (the genre's "Is this OK?").
-        if (prefs().endPrompt && this.couldAct(u)) {   // Options > Gameplay > End-Turn Prompt (R15: not when nothing was in reach)
+        if (!prefs().fluid && prefs().endPrompt && this.couldAct(u)) {   // Options > Gameplay > End-Turn Prompt (R15: not when nothing was in reach)
           this.ui.announce(`${u.name} ainda não agiu · encerrar o turno mesmo assim?`);
           const c = await this.menu([{ label: "Encerrar turno", id: 'endyes' }, { label: "Manter turno", id: 'endno' }], 'endno', { title: "Não agiu" }); this.ui.announce('');
           if (c.id !== 'endyes') continue;
@@ -263,8 +270,8 @@ export class PlayerController {
           if (inReach) { const p = reach.path(h.x, h.z); if (p && !reach.teleport) this.overlay.showArea(p.map(([x, z]) => ({ x, z }))); }
           const occ = this.unitAt(h.x, h.z); if (inReach && (!occ || occ === u)) { let n = 0; try { n = threatCount(E, u, h.x, h.z); } catch (e) { /* preview only */ } this.ui.forecast({ target: u, ability: { name: "Mover para cá" }, hit: null, danger: n }); } };
         if (shortcut) this.moveCursor(shortcut.x, shortcut.z);
-        const t = await this.pickTile(reach.tiles); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.ui.announce('');
-        if (t) { await b.moveTo(u, t); this.cursor = { x: u.x, z: u.z }; this.camera.lookAt(b.worldPos(u.x, u.z, 0.6)); }
+        const t = prefs().fluid && shortcut && reach.tiles.some(t => t.x === shortcut.x && t.z === shortcut.z) ? shortcut : await this.pickTile(reach.tiles); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.ui.announce('');
+        if (t) { await b.moveTo(u, t); this.cursor = { x: u.x, z: u.z }; this.camera.followIfOutside(b.worldPos(u.x, u.z, 0.6)); }
         if (u.moved && (u.acted || u.charging || !E.canAct(u))) { const f = await this.pickFacing(u, false); result = { done: true, facing: f }; break; }
         continue;
       }
@@ -294,7 +301,7 @@ export class PlayerController {
       });
       if (!rows.some((it) => it.enabled)) return false;
       const onSel = (it) => { const ab = ABILITIES[it?.id]; if (!ab) return; const ct = abilityCT(u, ab); this.previewStrip({ reset: u.moved || E.canMove(u) ? 0 : 20, charge: ct || null }, ct ? `CT ${ct}` : title); };
-      const a = await this.menu(rows, true, { title, mem: `${u.id}|${key}`, onSel });
+      const a = await this.menu([...rows, { label: 'Voltar', id: 'back' }], true, { title, mem: `${u.id}|${key}`, onSel });
       if (a.id === 'back') return false;
       if (await this.aim(u, a.id)) return true;
     }
@@ -343,7 +350,7 @@ export class PlayerController {
     else if (!tiles.some((t) => t.x === this.cursor?.x && t.z === this.cursor?.z)) this.moveCursor(tiles[0].x, tiles[0].z);
     else if (this.cursor) this.onHover(this.cursor);
     const aimHover = this.onHover;
-    const t = await this.pickTile(tiles, 'target'); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.overlay.showActive(u.x, u.z); this.ui.announce('');
+    const t = prefs().fluid && id === 'attack' && initial && tiles.some(t => t.x === initial.x && t.z === initial.z) ? initial : await this.pickTile(tiles, 'target'); this.onHover = (h) => this.showHoverCard(h); this.ui.forecast(null); this.overlay.clear(); this.overlay.showActive(u.x, u.z); this.ui.announce('');
     if (!t) return false;
     let tgt = t;
     if (ab.dual) { // second pick: the same side-filtered list, minus the first body
@@ -356,7 +363,7 @@ export class PlayerController {
       tgt = { x: t.x, z: t.z, second: { x: tgt.x, z: tgt.z } };
     }
     // Options > Gameplay > Confirm Actions: the genre's "Execute?" with the field, footprint and forecast still on screen.
-    if (prefs().confirm) {
+    if (!prefs().fluid && prefs().confirm) {
       this.cursor = { x: t.x, z: t.z }; this.overlay.setCursor(t.x, t.z); aimHover(t); const keepHover = this.onHover; this.onHover = null;
       this.ui.announce(`${info.name} · executar?`);
       const c = await this.menu([{ label: "Executar", id: 'exec' }, { label: "Cancelar", id: 'no' }], 'no', { title: info.name });
@@ -397,7 +404,7 @@ export class PlayerController {
       // default: face the nearest enemy (the direction most turns should end on)
       const e = E.enemiesOf(u).sort((a, b) => (Math.abs(a.x - u.x) + Math.abs(a.z - u.z)) - (Math.abs(b.x - u.x) + Math.abs(b.z - u.z)))[0];
       if (e) { const nf = faceTo(u, e.x, e.z); if (nf != null) f = nf; }
-      if (prefs().autoFacing) { res(f); return; }
+      if (prefs().fluid || prefs().autoFacing) { res(f); return; }
       const f0 = u.facing; const set = (nf) => { f = nf; u.facing = f; s.facing = f; this.overlay.showFacing(u.x, u.z, f); };
       set(f); this.previewStrip({ reset: this.waitReset(u) }, "Fim");
       this.ui.announce("Direção · setas ou mouse, Enter encerra turno");

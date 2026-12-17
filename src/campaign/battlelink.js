@@ -13,7 +13,7 @@ import { h, esc, win, sleep, sfx, dialog, navigate, applyVolumes, audio, handleK
 import { openOptions } from './options.js';
 import { installDirector } from './stage/director.js';   // STORY STAGING (R15): scenes on the map, boss set pieces, in-battle lines
 import { openRewind, installRewindThumbs, rewindFx } from '../ui/rewind.js';   // REWIND: pick a turn start, go back to it
-import { rewindLimit } from '../ui/prefs.js';
+import { rewindLimit, prefs } from '../ui/prefs.js';
 
 let cover = null;
 export async function prepare(q) {
@@ -139,6 +139,7 @@ function attach(ctx, g) {
   battle.on('turnStart', async (e) => {
     const u = e?.unit || battle.active; if (manual && u?.team !== 'A') closeManual();
     if (taught || ended || u?.team !== 'A') return; taught = true;
+    if (prefs().fluid) { const cur = loadSave(); if (cur) { cur.seen = { ...(cur.seen || {}), tutorial: 1 }; writeSave(cur, { backup: false }); } return; }
     for (let i = 0; i < 200 && !(g.ui.menuItems && battle.active?.team === 'A'); i++) await sleep(50);
     if (ended) return;
     const k = (x) => `<kbd>${x}</kbd>`;
@@ -212,7 +213,7 @@ function attach(ctx, g) {
     let staged = false; try { staged = !!(await dir?.intro(play)); } catch (e) { console.error('stage intro', e); }
     await sleep(staged ? 300 : 1400);
     const q = new URLSearchParams(location.search);
-    if (battle.controller && q.get('deploy') !== '0' && !ended) {
+    if (battle.controller && q.get('deploy') !== '0' && (!prefs().fluid || q.get('deploy') === '1') && !ended) {
       try {
         const { runDeployment } = await import('../ui/deploy.js');
         deploy = runDeployment(g, { sfx });
@@ -220,6 +221,7 @@ function attach(ctx, g) {
       } catch (e) { console.error('deployment skipped', e); }
     }
     if (ended) return;
+    if (prefs().fluid && !deploy) { const { faceFoes } = await import('../ui/deploy.js'); faceFoes(battle, battle.units.filter(u => u.team === 'A')); }
     battle.auto = true; battle.run();
   })();
   window.__CAMPAIGN__ = { save: sv, node: b, summarize, pause: openPause, rewind: openRewindKey, get paused() { return paused; }, get deploy() { return deploy; }, get deploying() { return !!deploy?.active; }, get staging() { return !!dir?.busy; } };
