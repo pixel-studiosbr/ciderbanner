@@ -1,4 +1,5 @@
 import './command-menu.css';
+import './clean-hud.css';
 import * as THREE from 'three';
 import { CLASSES, ABILITIES, STATUS, REACTIONS, SUPPORTS, MOVEMENTS, stat, abilityInfo, weaponRange, weaponPower } from '../game/rules.js';
 import { ITEMS, SLOTS, SLOT_NAME } from '../game/equipment.js';
@@ -123,6 +124,14 @@ export class UI {
       <div id="objective" class="win"></div><div id="banner" class="win"></div><div id="status" class="win"></div><div id="keys" class="win"></div>`;
     this.el = Object.fromEntries(['turn-order', 'announce', 'unit-card', 'menu', 'forecast', 'title', 'help', 'objective', 'banner', 'status', 'keys'].map((id) => [id, root.querySelector('#' + id)]));
     this.guide = GUIDE; root.classList.toggle('guide', GUIDE); this._sticky = null; this._flash = null; this._menuHelp = ''; this._gsig = ''; this._frame = 0;
+    this.el['unit-card'].addEventListener('click', () => {
+      if (this.statusOpen || window.__CAMPAIGN__?.paused || window.__CAMPAIGN__?.staging || menuFocused()) return;
+      const u = this.unitById(this.el['unit-card'].dataset.id); if (u) this.openStatus(u);
+    });
+    this.el.objective.addEventListener('click', (e) => {
+      if (e.target.closest('.hud-help')) { this.toggleKeys(!this.keysOpen); return; }
+      if (e.target.closest('.hud-objective-toggle')) { this._objectiveOpen = !this._objectiveOpen; this.renderObjective(); }
+    });
     this.el.status.addEventListener('click', () => this.closeStatus(true));
     this.el.forecast.addEventListener('click', () => { if (this.guide && this._fcId && !this.el.forecast.classList.contains('raw') && !this.statusOpen) { const v = this.unitById(this._fcId); if (v) this.openStatus(v); } });
     this.el.keys.addEventListener('click', () => this.toggleKeys(false));
@@ -139,7 +148,7 @@ export class UI {
         if (k === 'Escape' || k === 'Enter' || k === ' ' || k === 'i' || k === 'I' || k === 'Backspace' || k === 'x' || k === 'X') this.closeStatus();
         return;
       }
-      if (this.keysOpen && (k === 'Escape' || k === 'Enter' || k === 'h' || k === 'H' || k === '?')) { e.preventDefault(); e.stopImmediatePropagation(); this.toggleKeys(false); return; }
+      if (this.keysOpen) { e.preventDefault(); e.stopImmediatePropagation(); if (['Escape','Enter','h','H','?'].includes(k)) this.toggleKeys(false); return; }
       if (k === 'h' || k === 'H' || k === '?') { if (this.guide) { if (!e.repeat) this.toggleKeys(true); } else if (k !== '?') this.el.help.classList.toggle('show'); return; }
       if (this.guide && (k === 'i' || k === 'I') && !this.statusOpen && !e.repeat) {
         const b = this.battle || window.__GAME__?.battle; const P = window.__GAME__?.player; if (!b) return;
@@ -184,7 +193,7 @@ export class UI {
   setSpeed(x) { this.speed = x; this.renderObjective(); }
   renderObjective() {
     const el = this.el.objective; const o = this.obj || { win: "Derrote todos os inimigos!" };
-    el.innerHTML = `<span class="lab">Vitória</span><span class="txt">${esc(o.win)}</span>${this.speed > 1 ? `<span class="spd">&times;${this.speed}</span>` : ''}`;
+    el.innerHTML = `<button type="button" class="hud-objective-toggle" aria-expanded="${!!this._objectiveOpen}">Objetivo ${this._objectiveOpen ? '▴' : '▾'}</button>${this.speed > 1 ? `<span class="spd">&times;${this.speed}</span>` : ''}<button type="button" class="hud-help" aria-label="Controles" title="Controles">?</button>${this._objectiveOpen ? `<div class="hud-objective-text">${esc(o.win)}${o.lose ? `<small>Derrota: ${esc(o.lose)}</small>` : ''}</div>` : ''}`;
     el.classList.toggle('show', !!this.shown);
   }
   showObjective(v = true) { this.shown = v; this.renderObjective(); }
@@ -277,20 +286,15 @@ export class UI {
   renderCard(c, u) {
     c.dataset.id = u.id;
     const st = Object.keys(u.statuses).map((s) => ICONS[s] ? `<i class="sticon" title="${STATUS[s]?.name || s}" style="background-image:${ICONS[s]}"></i>` : '').join('');
-    const b = this.battle || window.__GAME__?.battle; const cls = CLASSES[u.cls];
-    // unit ids run on across teams (A0-A4, B5-B9): number within the unit's own side, so a foe reads 01/05, not 06/05
-    const side = b?.units?.filter((v) => v.team === u.team) || []; const total = side.length || 5;
-    const idx = side.indexOf(u) >= 0 ? side.indexOf(u) + 1 : (parseInt(u.id.slice(1), 10) || 0) + 1;
+    const cls = CLASSES[u.cls];
     c.innerHTML = `<div class="tab ${u.team === 'B' ? 'enemy' : ''}">${u.team === 'A' ? "Aliado" : "Inimigo"}</div>
       ${this.portraitDiv(u)}<div class="info">
-      <div class="nm"><span class="crest" style="background-image:${CREST[u.team]}"></span><span class="no">${fmt3(idx).slice(1)}<span class="sep">/</span>${fmt3(total).slice(1)}</span><b>${esc(u.name)}</b></div>
-      <div class="job"><span class="jn">${esc(cls.name)}${u.leader ? " <span class=\"ldr\">Líder</span>" : ''}</span>${u.charging
-        ? `<span class="top charging">Carregando ${esc(ABILITIES[u.charging.id]?.name || '')}</span>`
-        : `<span class="top">Nv.<em>${u.lvl}</em>&nbsp;&nbsp;Mov.<em>${stat(u, 'move')}</em>&nbsp;&nbsp;Salto.<em>${jumpTxt(stat(u, 'jump'))}</em></span>`}</div>
-      ${this.bar('Hp', u.hp, u.maxHp, u.hp / u.maxHp < 0.25 ? 'hp low' : 'hp')}
-      ${this.bar('Mp', u.mp, u.maxMp, 'mp')}
-      ${(this.battle || window.__GAME__?.battle)?.engine?.teamTurns ? '' : this.bar('Ct', u.ct, 100, 'ct')}
-      <div class="bf"><span>Determinação <b>${u.brv ?? cls.brv ?? 70}</b></span><span>ATQ <b>${stat(u, 'atk')}</b></span><span>MAG <b>${stat(u, 'mag')}</b></span><span>VEL <b>${stat(u, 'spd')}</b></span><span class="statuses">${st}</span></div></div>`;
+      <div class="nm"><b>${esc(u.name)}</b><span class="hud-info" title="Toque para ver atributos">ⓘ</span></div>
+      <div class="job"><span class="jn">${esc(cls.name)} · Nv. ${u.lvl}</span></div>
+      ${this.bar('HP', u.hp, u.maxHp, u.hp / u.maxHp < 0.25 ? 'hp low' : 'hp')}
+      ${this.bar('MP', u.mp, u.maxMp, 'mp')}
+      ${(this.battle || window.__GAME__?.battle)?.engine?.teamTurns ? '' : this.bar('CT', u.ct, 100, 'ct')}
+      <div class="bf"><span class="hud-stat">ATQ <b>${stat(u, 'atk')}</b></span><span class="hud-stat">MAG <b>${stat(u, 'mag')}</b></span><span class="hud-stat">VEL <b>${stat(u, 'spd')}</b></span>${u.charging ? '<span class="hud-charging">Carregando</span>' : ''}<span class="statuses">${st}</span></div></div>`;
     fitText(c.querySelectorAll('.nm b, .job .jn'), { min: 0.7 });
   }
   bar(label, cur, max, cls) {
@@ -308,11 +312,11 @@ export class UI {
     // o.charge = a charged ability resolving (o.planned: the one being aimed right now). Both are marked, not hidden.
     const E = (this.battle || window.__GAME__?.battle)?.engine;
     if(E?.teamTurns) caption={k:`Rodada ${E.phaseRound}`,v:E.phaseTeam==='A'?'Aliados':'Inimigos'};
-    list = list.slice(0, 7);
+    list = list.slice(0, E?.teamTurns ? 5 : 7);
     // R18 (review17 P12): player.js captions 'Move' / '7th +17' read as cryptic; spelled out as 'Next: 7th' / 'in 17 ticks'
     if (caption) { const m = /^(\d+(?:st|nd|rd|th)) \+(\d+)$/.exec(String(caption.v)); if (m) caption = { ...caption, v: `Próximo: ${m[1]}`, v2: `in ${m[2]} pulso${m[2] === '1' ? '' : 's'}` }; }
-    t.innerHTML = list.map((o, i) => `<div class="slot ${o.unit.team}${i === 0 ? ' now' : ''}${o.next ? ' next' : ''}${o.charge ? ' charge' : ''}${o.planned ? ' planned' : ''}" title="${esc(o.unit.name)}">${this.portraitDiv(o.unit, 'pic')}<span>${E?.teamTurns ? (i===0?'AGORA':o.unit.team==='A'?'ALI':'INI') : i === 0 ? 'AT' : o.tick ? '+' + o.tick : '·'}</span></div>`).join('') + (caption ? `<div class="cap">${esc(caption.k)}<small>${esc(caption.v)}</small>${caption.v2 ? `<small class="k2">${esc(caption.v2)}</small>` : ''}</div>` : '');
-    t.classList.toggle('capt', !!caption); t.classList.add('show');
+    t.innerHTML = list.map((o, i) => `<div class="slot ${o.unit.team}${i === 0 ? ' now' : ''}${o.next ? ' next' : ''}${o.charge ? ' charge' : ''}${o.planned ? ' planned' : ''}" title="${esc(o.unit.name)}">${this.portraitDiv(o.unit, 'pic')}${E?.teamTurns ? '' : `<span>${i === 0 ? 'AT' : o.tick ? '+' + o.tick : '·'}</span>`}</div>`).join('') + (caption ? `<div class="cap">${esc(caption.k)}<small>${esc(caption.v)}</small>${caption.v2 ? `<small class="k2">${esc(caption.v2)}</small>` : ''}</div>` : '');
+    t.classList.toggle('capt', !!caption); t.classList.toggle('team-strip', !!E?.teamTurns); t.classList.add('show');
   }
 
   announce(text) {
@@ -352,14 +356,20 @@ export class UI {
   }
   renderGuide() {
     const a = this.el.announce; const P = window.__GAME__?.player;
-    const busy = P?.facingFn || P?.pick || this.menuItems;
-    const txt = this._flash || this._sticky || (this.menuItems ? this._menuHelp : '');
+    let txt = this._flash || '';
+    if (!txt && !this.menuItems) {
+      if (P?.facingFn) txt = 'Escolha a direção.';
+      else if (P?.pick) {
+        const hint = this._sticky || '';
+        txt = /^Mover|^Move/i.test(hint) ? 'Escolha uma casa azul.' : /segunda unidade/i.test(hint) ? 'Escolha a segunda unidade.' : 'Escolha um alvo.';
+      }
+    }
     this._gsig = this.guideSig();
-    if (!txt || this.statusOpen) { a.classList.remove('show'); return; }
-    a.innerHTML = `<span class="t">${esc(txt)}</span>${busy && !this._flash ? this.guideKeys() : ''}`;
+    if (!txt || this.statusOpen || this.keysOpen) { a.classList.remove('show'); return; }
+    a.innerHTML = `<span class="t">${esc(txt)}</span>`;
     a.classList.toggle('flash', !!this._flash); a.classList.add('show');
   }
-  guideSig() { const P = window.__GAME__?.player; return `${!!this.menuItems}|${!!P?.pick}|${!!P?.facingFn}|${P?.targets?.length || 0}|${this.statusOpen}`; }
+  guideSig() { const P = window.__GAME__?.player; return `${!!this.menuItems}|${!!P?.pick}|${!!P?.facingFn}|${P?.targets?.length || 0}|${this.statusOpen}|${this.keysOpen}`; }
   // help line for the highlighted command / ability
   helpFor(it) {
     if (!it) return '';
@@ -425,7 +435,7 @@ export class UI {
       <div class="kc"><b>Câmera</b>${row([K('rotL'), K('rotR')], "Girar")}${row(K('tilt'), "Inclinar")}${row([K('zoomIn'), K('zoomOut')], "Zoom (ou roda)")}
         <b>Batalha</b>${row(K('status'), "Estado da unidade sob o cursor")}${row(K('threat'), "Mapa de ameaça: onde inimigos podem atacar")}${row(K('speed'), "Velocidade x1 / x2 / x4")}${row(K('ffwd'), "Segure: acelerar turnos inimigos")}${row(K('pause'), "Menu de pausa")}${row(K('rewind'), "Voltar a um turno anterior")}${row(K('help'), "Esta janela")}</div></div>
       <div class="kf">Redefina teclas em Opções &middot; Controles</div>`;
-    w.classList.toggle('show', v);
+    w.classList.toggle('show', v); this.renderGuide();
   }
 
   // ---- command / ability window ----
@@ -454,14 +464,15 @@ export class UI {
     const rows = items.map((it, i) => {
       const extra = commands && i >= 5;
       const cost = it.quantity != null ? `×${it.quantity}` : it.mp ? `${it.mp} MP` : '';
-      return `<div class="item ${extra ? 'cmd-extra' : ''} ${it.enabled === false ? 'dim' : ''} ${i === this.menuSel ? 'sel' : ''}" data-i="${i}" role="option" aria-selected="${i === this.menuSel}" aria-disabled="${it.enabled === false}">${commands ? `<span class="cmd-symbol" aria-hidden="true">${glyphs[it.id] || '·'}</span>` : ''}<span class="cmd-label">${esc(it.label)}</span>${commands && !extra ? `<span class="cmd-key" aria-hidden="true">${i+1}</span>` : ''}${cost ? `<span class="mp">${esc(cost)}</span>` : ''}</div>`;
+      return `<div class="item ${extra ? 'cmd-extra' : ''} ${it.enabled === false ? 'dim' : ''} ${i === this.menuSel ? 'sel' : ''}" data-i="${i}" role="option" aria-selected="${i === this.menuSel}" aria-disabled="${it.enabled === false}">${commands ? `<span class="cmd-symbol" aria-hidden="true">${glyphs[it.id] || '·'}</span>` : ''}<span class="cmd-label">${esc(it.label)}</span>${cost ? `<span class="mp">${esc(cost)}</span>` : ''}</div>`;
     });
-    m.innerHTML = `<div class="tab">${esc(commands ? 'Comandos' : this.menuTitle)}</div><div class="cmd-rows" role="listbox" aria-label="${esc(commands ? 'Comandos' : 'Opções')}">${commands ? rows.slice(0,5).join('') + `<div class="cmd-secondary">${rows.slice(5).join('')}</div>` : rows.join('')}</div>`;
+    m.innerHTML = `<div class="tab">${esc(commands ? 'Comandos' : this.menuTitle)}</div>${commands ? '<button type="button" class="cmd-more" aria-expanded="false" aria-label="Mais comandos" title="Estado e batalha automática">⋯</button>' : ''}<div class="cmd-rows" role="listbox" aria-label="${esc(commands ? 'Comandos' : 'Opções')}">${commands ? rows.slice(0,5).join('') + `<div class="cmd-secondary" hidden>${rows.slice(5).join('')}</div>` : rows.join('')}</div>${commands ? '' : '<div class="cmd-detail" hidden></div>'}`;
+    if (commands) m.querySelector('.cmd-more').onclick = (e) => { e.stopPropagation(); this.showMore(m.querySelector('.cmd-secondary').hidden); };
     m.style.minWidth = '';
     m.querySelector('.cmd-rows').onwheel = (e) => e.stopPropagation();
     m.querySelectorAll('.item').forEach((el) => { el.onmouseenter = () => this.menuMove(+el.dataset.i - this.menuSel); el.onclick = () => { const i = +el.dataset.i; if (!this.menuItems || this.menuItems[i]?.enabled === false) return; this.menuMove(i - this.menuSel); this.menuConfirm(); }; });
     m.classList.remove('show'); void m.offsetWidth; m.classList.add('show'); // restart the ease-in
-    if (this.guide) { this._menuHelp = this.helpFor(items[this.menuSel]); this.renderGuide(); }
+    if (this.guide) { this._menuHelp = this.helpFor(items[this.menuSel]); this.renderGuide(); } this.renderMenuDetail();
     try { this.onMenuSel?.(items[this.menuSel]); } catch (e) { console.warn('menu onSel', e); }
   }
   // Window plaque: 'Menu' for the command list, 'Act' for Attack + skillsets, the skillset's own name for its spells.
@@ -472,13 +483,24 @@ export class UI {
     if (u && first) { const cls = (u.secondaryList || []).includes(first.id) ? u.secondary : u.cls; return SKILLSET[cls] || CLASSES[cls]?.name || "Agir"; }
     return isAct ? "Agir" : 'Menu';
   }
+  showMore(open) {
+    const more = this.el.menu.querySelector('.cmd-more'), panel = this.el.menu.querySelector('.cmd-secondary');
+    if (!more || !panel) return;
+    panel.hidden = !open; more.setAttribute('aria-expanded', String(open));
+    if (!open && this.menuSel >= 5) { const i = this.menuItems.slice(0,5).findIndex(it => it.enabled !== false); this.menuMove(Math.max(0,i) - this.menuSel); }
+  }
+  renderMenuDetail() {
+    const el = this.el.menu.querySelector('.cmd-detail'); if (!el) return;
+    const it = this.menuItems?.[this.menuSel]; const txt = this.helpFor(it);
+    el.textContent = txt; el.hidden = !txt;
+  }
   menuMove(d) {
     if (!this.menuItems) return; const n = this.menuSel + d;
     if ((n < 0 || n >= this.menuItems.length) && Math.abs(d) === 1 && !prefs().wrap) return;   // Options > Cursor Wrap off: stop at the ends
-    this.menuSel = (n + this.menuItems.length) % this.menuItems.length; this.el.menu.querySelectorAll('.item').forEach((el, i) => { el.classList.toggle('sel', i === this.menuSel); el.setAttribute('aria-selected', String(i === this.menuSel)); });
+    this.menuSel = (n + this.menuItems.length) % this.menuItems.length; if (this.menuSel >= 5 && this.el.menu.classList.contains('tactics-command')) this.showMore(true); this.el.menu.querySelectorAll('.item').forEach((el, i) => { el.classList.toggle('sel', i === this.menuSel); el.setAttribute('aria-selected', String(i === this.menuSel)); });
     const row = this.el.menu.querySelector('.item.sel'), scroller = this.el.menu.querySelector('.cmd-rows');
     if (row && scroller) { const r = row.getBoundingClientRect(), c = scroller.getBoundingClientRect(); if (r.bottom > c.bottom || r.top < c.top) row.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    if (this.guide) { this._menuHelp = this.helpFor(this.menuItems[this.menuSel]); this.renderGuide(); }
+    if (this.guide) { this._menuHelp = this.helpFor(this.menuItems[this.menuSel]); this.renderGuide(); } this.renderMenuDetail();
     try { this.onMenuSel?.(this.menuItems[this.menuSel]); } catch (e) { console.warn('menu onSel', e); }
   }
   menuConfirm() { const it = this.menuItems?.[this.menuSel]; if (!it || it.enabled === false) return; const cb = this.onPick; this.closeMenu(); cb?.(it); }
@@ -536,7 +558,7 @@ export class UI {
     f.innerHTML = dup ? `${head}${tagHtml}${who}` : `${head}${tagHtml}${who}
       ${this.bar('Hp', v.hp, v.maxHp, v.hp / v.maxHp < 0.25 ? 'hp low' : 'hp')}
       ${this.bar('Mp', v.mp, v.maxMp, 'mp')}
-      ${this.bar('Ct', v.ct, 100, 'ct')}
+      ${(this.battle || window.__GAME__?.battle)?.engine?.teamTurns ? '' : this.bar('CT', v.ct, 100, 'ct')}
       ${this.portraitDiv(v)}`;
     fitText(f.querySelector('.who'), { min: 0.7 });
   }

@@ -1,0 +1,9 @@
+Cinderbanner — HUD limpa (sobre a versão Reconstrução Tática)
+Extraia na raiz do repositório, substituindo src/ui/ui.js e src/core/battleboot.js e adicionando src/ui/clean-hud.css. Os demais arquivos ficam inalterados.
+- Comandos: cinco ações; ⋯ revela Estado e Auto. Os atalhos continuam funcionando.
+- Toque/clique no cartão do personagem para abrir seus atributos.
+- Objetivo: expande/recolhe as condições de vitória/derrota. ? abre os controles.
+- Câmera: expande/recolhe os quatro controles originais; gestos mobile preservados.
+- Dicas de movimento/ataque contextuais, sem instruções de teclado permanentes.
+- Status, previsão de combate e retratos mais compactos.
+Não muda as regras de combate, campanha, Firebase ou arquivos de mapas. Sintaxe JS e estrutura CSS verificadas. Teste visual em jogo não realizado (navegação do navegador de teste bloqueada; dependências 3D não instaladas).

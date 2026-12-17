@@ -93,9 +93,12 @@ for (const [path, p] of optionalP) { try { const m = await p; await m?.init?.(ct
 if (battle.engine.teamTurns && camera.tacticalStable) {
   camera.manualBattle = true; camera.setFrame({focusY:.5,top:.04,bottom:.04,chrome:[]}); camera.setZoom(1); camera.lookAt(camera.fitCenter(), true);
   const bar=document.createElement('div');bar.className='tac-camera-tools';
-  for(const [label,title,fn] of [['⌖','Focar unidade',()=>{const u=battle.active;if(u)camera.lookAt(battle.worldPos(u.x,u.z,.5));}],['▣','Visão geral',()=>{camera.setZoom(1);camera.lookAt(camera.fitCenter());}],['↶','Girar esquerda',()=>camera.rotate(2)],['↷','Girar direita',()=>camera.rotate(-2)]]){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.title=title;btn.setAttribute('aria-label',title);btn.addEventListener('click',()=>{if(!window.__CAMPAIGN__?.paused&&!window.__CAMPAIGN__?.staging)fn();});bar.append(btn);}
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='hud-camera-toggle';toggle.textContent='Câmera ▾';toggle.setAttribute('aria-expanded','false');
+  const controls=document.createElement('div');controls.className='hud-camera-panel';controls.hidden=true;
+  toggle.addEventListener('click',()=>{controls.hidden=!controls.hidden;toggle.setAttribute('aria-expanded',String(!controls.hidden));toggle.textContent=controls.hidden?'Câmera ▾':'Câmera ▴';});bar.append(toggle,controls);
+  for(const [label,title,fn] of [['⌖','Focar unidade',()=>{const u=battle.active;if(u)camera.lookAt(battle.worldPos(u.x,u.z,.5));}],['▣','Visão geral',()=>{camera.setZoom(1);camera.lookAt(camera.fitCenter());}],['↶','Girar esquerda',()=>camera.rotate(2)],['↷','Girar direita',()=>camera.rotate(-2)]]){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.title=title;btn.setAttribute('aria-label',title);btn.addEventListener('click',()=>{if(!window.__CAMPAIGN__?.paused&&!window.__CAMPAIGN__?.staging)fn();});controls.append(btn);}
   document.body.append(bar);
-  camera.addTicker(()=>{bar.hidden=!!(window.__CAMPAIGN__?.staging || window.__CAMPAIGN__?.paused || ui.statusOpen || document.querySelector('.k-overlay,.pixel-dialog[open]'));});
+  camera.addTicker(()=>{bar.hidden=!!(window.__CAMPAIGN__?.staging || window.__CAMPAIGN__?.paused || ui.statusOpen || ui.keysOpen || document.querySelector('.k-overlay,.pixel-dialog[open]'));});
 }
 // Cutaway foci, read from live state every frame (nothing here writes to battle/ui/player): the acting unit (the HUD's
 // named unit first, like cinematics' subject), the tile cursor (with whoever stands on it) and the ability pair.
