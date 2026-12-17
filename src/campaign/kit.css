@@ -204,3 +204,89 @@ body.k-picking .k-manual { opacity: .9; width: 196px; min-height: 0; padding-top
 body.k-picking .k-manual .k-body { display: none; }
 body.k-picking .k-manual .k-tab::after { content: ' \25B8'; }
 body .k-manual .k-man .keys { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
+
+
+/* ========================================================================== */
+/* FFT THEME OVERRIDE — campaign / world map / formation / shops / save       */
+/* ========================================================================== */
+#shell {
+  background: radial-gradient(ellipse at 50% 30%, #1d2650 0%, #0d1227 52%, #05070f 100%);
+}
+.k-win,
+.k-overlay .k-win {
+  --pa: #425b9e;
+  --pb: #263a74;
+  --pc: #15244b;
+  --dith: rgba(255,255,255,.05);
+  --edge: #8f6c26;
+  --edge-in: #f2e5b7;
+  --edge-in2: #0e1631;
+  --band: #3b4f8f;
+  --tabA: #c8ab5a;
+  --tabB: #7c5f20;
+  --tab-ink: #fff4cf;
+  --ink: #f2f0e6;
+  --ink-dim: #c2cae0;
+  --ink-gold: #ffe9a8;
+  --ink-blue: #bfd8ff;
+  --ink-red: #ffb6aa;
+  text-shadow: 1px 1px 0 rgba(6,10,22,.95);
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.28), inset -1px -1px 0 rgba(0,0,0,.55), inset 0 0 0 2px rgba(230,209,142,.32), 4px 5px 0 rgba(0,0,0,.72);
+}
+.k-tab,
+.op-head,
+.op-close {
+  background: linear-gradient(180deg, #c7aa59, #7c5f20);
+  color: #fff6d7;
+  text-shadow: 1px 1px 0 rgba(0,0,0,.9);
+  box-shadow: inset 1px 1px 0 rgba(255,246,214,.45), inset -1px -1px 0 rgba(73,53,17,.65), 2px 2px 0 rgba(0,0,0,.45);
+}
+.k-item,
+.k-hint,
+.op-foot,
+.op-sw-row b,
+.k-dialog p {
+  color: #f2f0e6;
+  text-shadow: 1px 1px 0 rgba(6,10,22,.95);
+}
+.k-dim,
+.k-win:not(.slate) .k-dim,
+.op-desc.bad,
+.op-foot,
+.k-item.dim,
+.k-item.dim .r {
+  color: #c2cae0;
+}
+.k-item.sel {
+  color: #fff9ea;
+  background: linear-gradient(180deg, rgba(120,160,255,.34), rgba(57,92,184,.24));
+  box-shadow: inset 1px 1px 0 rgba(230,240,255,.28), inset -1px -1px 0 rgba(0,0,0,.5), 0 0 0 1px rgba(221,201,135,.28);
+}
+.k-item.sel .r,
+.k-item.sel.dim,
+.k-item.sel .k-arrows { color: #fff9ea; }
+.op-pane {
+  background: rgba(0,0,0,.16);
+  border: 1px solid rgba(233,216,169,.28);
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.10), inset -1px -1px 0 rgba(0,0,0,.40), 1px 1px 0 rgba(255,255,255,.08);
+}
+.op-desc {
+  color: #eef2ff;
+  text-shadow: 1px 1px 0 rgba(8,12,24,.92);
+  background: linear-gradient(180deg, #425b9e, #263a74 60%, #15244b);
+  border-color: #8f6c26;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,.25), inset -1px -1px 0 rgba(0,0,0,.45), 2px 3px 0 rgba(0,0,0,.45);
+}
+.op-tg,
+.op-key,
+.op-keys kbd,
+.k-hint kbd {
+  color: #20170c;
+  background: linear-gradient(180deg, #f0e7c9, #bcaf8c);
+  border-color: #7a6128;
+  box-shadow: 2px 2px 0 rgba(0,0,0,.55);
+}
+.op-tg.on,
+.op-key.cap { background: linear-gradient(180deg, #ffe8a0, #c9982e); }
+.k-bar { background: rgba(0,0,0,.28); border-color: #8f6c26; box-shadow: inset 0 1px 0 rgba(0,0,0,.5), 1px 1px 0 rgba(255,255,255,.18); }
+.k-portrait { border-color: #8f6c26; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 2px 3px 0 rgba(0,0,0,.6), -1px -1px 0 rgba(247,230,172,.35); }
