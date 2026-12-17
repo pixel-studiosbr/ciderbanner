@@ -1,6 +1,7 @@
 // Game data for the vertical slice: classes (DESIGN.md §3), abilities, reactions, supports, movement abilities and statuses (§2.4).
 // Pure data, no DOM/three: imported by the headless sim (src/game/sim.mjs) as well as the renderer.
 import { spriteFor, heightFor } from '../units/roster.js';
+import { COMPANY_ABILITIES } from './company.js';
 
 // ---- Stat tiers at Lv 10 (WP tier 6). Scaled so a Mid ATK unit kills a Mid HP unit in ~4 hits (§5.2). ----
 const T = {
@@ -560,6 +561,7 @@ export const ABILITIES = {
   riposte_hit:  { name: "Riposta", kind: 'phys', mp: 0, range: 1, area: 0, mult: 0.8, acc: 100, weaponHit: true, vfx: 'slash', pose: 'attack', hidden: true },
   return_shot:  { name: "Revide", kind: 'phys', mp: 0, range: 'w', area: 0, mult: 1.0, acc: 100, ranged: true, vfx: 'arrow', pose: 'attack', hidden: true },
 };
+Object.assign(ABILITIES, COMPANY_ABILITIES);
 for (const k in ABILITIES) ABILITIES[k].id = k;
 
 export const REACTIONS = {

@@ -1,3 +1,4 @@
+import { personalKit } from './company.js';
 // Pure rules (DESIGN.md §2): stats, damage, hit chance, movement search, the CT clock, statuses, reactions, supports,
 // movement abilities and ability resolution. No DOM, no three.js — src/game/sim.mjs runs this headlessly in node.
 // The Engine mutates unit state and returns plain event lists; src/game/battle.js replays those events as animation.
@@ -70,7 +71,7 @@ export function makeUnit(id, team, cls, x, z, name, opts = {}) {
     lvl, base, brv: Math.max(10, Math.min(97, opts.brv ?? c.brv)), moved: false, acted: false, movementUsed: false, charmedTurn: false, grants: [],
     spriteName: opts.sprite || c.sprite, height: c.height && opts.scale ? +(c.height * opts.scale).toFixed(2) : c.height, abilityList, reaction: pick('reaction'), support, movement: pick('movement'),
     secondary: opts.secondary || null, secondaryList: (opts.secondaryList || []).filter((a) => abilityList.includes(a)),
-    recordId: opts.recordId ?? null, leader: false, idle: 0,   // idle: own turns in a row that ended without acting (ai.js commits after 2)
+    recordId: opts.recordId ?? null, companyKey: team === 'A' ? opts.companyKey ?? null : null, leader: false, idle: 0,   // idle: own turns in a row that ended without acting (ai.js commits after 2)
     weight: (EQUIP_SUPPORTS.has(support) ? 1 : 0) + (c.weight || 0) + (eq ? Math.max(0, eq.weight - carryOf(cls)) : 0), learned: [],  // §5.1.10 equip-permission supports carry their item's Weight; gear over the carry limit adds its own (§2.1)
     items, eq, equip: opts.equip ? { ...opts.equip } : null, boss: !!opts.boss };
   // Auto-statuses from gear (Saint's Charm = Reraise, Verdant Pendant = Regen, ...) are on from the first tick; 99 = never counts down.
@@ -883,4 +884,4 @@ export function tickStatuses() {} // legacy no-op (durations are handled by Engi
 // It stays a NUMBER (player.js tests it for truthiness and concatenates it; nothing in src/ui reads it at all) and
 // now carries the shape's reach, with `shape` naming what that reach means — null for a plain diamond, so an
 // unshaped ability reports exactly what it always did.
-export function abilityInfo(u, id) { const ab = ABILITIES[id]; const use = canUse(u, id); return { id, name: ab.name, mp: abilityMp(u, ab), range: abilityRange(u, ab), area: isShaped(ab) ? shapeReach(ab) : (ab.area || 0), shape: shapeName(ab), ct: abilityCT(u, ab), desc: ab.desc || '', usable: use.ok, why: use.why, item: ab.item ? (u.items?.[id] ?? 0) : null }; }
+export function abilityInfo(u, id) { const ab = ABILITIES[id]; const use = canUse(u, id); return { id, name: (id === 'attack' && personalKit(u.companyKey, u.cls)?.attack) || ab.name, mp: abilityMp(u, ab), range: abilityRange(u, ab), area: isShaped(ab) ? shapeReach(ab) : (ab.area || 0), shape: shapeName(ab), ct: abilityCT(u, ab), desc: ab.desc || '', usable: use.ok, why: use.why, item: ab.item ? (u.items?.[id] ?? 0) : null }; }

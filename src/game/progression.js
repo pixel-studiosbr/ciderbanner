@@ -1,3 +1,4 @@
+import { personalKit, companyProfile } from './company.js';
 // Campaign progression (DESIGN §2.3 learning, §3 unlock tree, §5.2 power curve). Pure data + functions, no DOM:
 // the campaign layer (src/campaign/**) keeps an array of these records between battles, turns each one into
 // battle.addUnit() opts with unitOpts(), and feeds battle.summary() back through applyResults() afterwards.
@@ -117,6 +118,13 @@ export function unitOpts(r) {
   const sec = r.secondary && r.secondary !== r.cls && order(r.secondary).length ? r.secondary : null;
   const o = { recordId: r.id, lvl: r.lvl, brv: r.brv, learned: order(r.cls), secondary: sec, secondaryList: sec ? order(sec) : [],
     reaction: r.reaction || null, support: r.support || null, movement: r.movement || null };
+  const profile = companyProfile(r.key), personal = personalKit(r.key, r.cls);
+  if (profile) o.companyKey = r.key;
+  if (personal) {
+    const replaced = new Set(personal.replaces);
+    o.learned = [...personal.skills, ...o.learned.filter(id => !replaced.has(id))];
+    o.secondaryList = o.secondaryList.filter(id => !replaced.has(id));
+  }
   if (r.equip) o.equip = { ...r.equip };   // a record from before equipment existed stays a legacy unit
   return o;
 }

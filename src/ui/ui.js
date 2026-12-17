@@ -1,3 +1,4 @@
+import { companyProfile } from '../game/company.js';
 import './command-menu.css';
 import './clean-hud.css';
 import * as THREE from 'three';
@@ -383,7 +384,7 @@ export class UI {
         return `${i.name} (${bits}). ${desc.charAt(0).toUpperCase()}${desc.slice(1)}${!i.usable && i.why ? ` [${i.why}]` : ''}`.trim();
       } catch (e) { /* unknown id: fall through */ }
     }
-    if ((it.id === 'attack' || it.id === 'quickattack') && u) return `Atacar (Alcance ${weaponRange(u)}): ataque com a arma equipada.`;
+    if ((it.id === 'attack' || it.id === 'quickattack') && u) return `${abilityInfo(u, 'attack').name} · Alcance ${weaponRange(u)}.`;
     return CMD_HELP[it.id] || '';
   }
   // R15 (review15 P12): a confirm the field refuses (Enter on a tile outside the blue / red field) used to do nothing
@@ -399,6 +400,7 @@ export class UI {
   openStatus(u, external = false) {
     const w = this.el.status; this.statusOpen = u.id; this.statusExternal = external;
     const c = CLASSES[u.cls];
+    const profile = companyProfile(u.companyKey);
     const ally = u.team === 'A'; const s = (k) => stat(u, k);
     const sts = Object.keys(u.statuses || {}).filter((k) => STATUS[k]).map((k) => `<i class="${STATUS[k].bad || /poison|slow|stop|sleep|blind|silence|down|immob|disable|charm|doom|berserk/i.test(k) ? 'bad' : 'good'}">${esc(STATUS[k].name)}${u.statuses[k] < 99 ? ` ${u.statuses[k]}` : ''}</i>`).join('');
     const sec = new Set(u.secondaryList || []);
@@ -417,6 +419,7 @@ export class UI {
       ${sts ? `<div class="sts">${sts}</div>` : ''}
       <div class="cols"><div class="abl"><div class="h">Habilidades</div>${abl || "<div class=\"ab off\">Nenhum</div>"}</div>
         <div class="rsm">${slot("Reação", REACTIONS, u.reaction)}${slot("Suporte", SUPPORTS, u.support)}${slot("Movimento", MOVEMENTS, u.movement)}${u.equip ? `<div class="gear">${SLOTS.map((g) => { const it = ITEMS[u.equip[g]]; return `<div class="gr">${it ? iconHtml(it.id, 'sm') : '<i class="k-ico sm empty"></i>'}<span class="k">${SLOT_NAME[g] === "Acessório" ? "Acess." : SLOT_NAME[g]}</span><b>${esc(it ? it.name : '—')}</b></div>`; }).join('')}<div class="gr wp"><span class="k">Poder da arma</span><b>${weaponPower(u)}</b></div></div>` : ''}</div></div>
+      ${profile ? `<div class="company-bio"><div class="h">${esc(profile.title)}</div><p>${esc(profile.bio)}</p><p class="company-quote">“${esc(profile.quote)}”</p></div>` : ''}
       <div class="foot">${u.charging ? `Carregando ${esc(ABILITIES[u.charging.id]?.name || '')} &middot; ` : ''}${u.ko ? 'KO &middot; ' : ''}Enter / Esc / clique para fechar</div>`;
     w.classList.remove('show'); void w.offsetWidth; w.classList.add('show');
     this.renderGuide();

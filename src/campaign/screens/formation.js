@@ -1,3 +1,5 @@
+import { companyProfile, personalKit } from '../../game/company.js';
+import { ABILITIES } from '../../game/data.js';
 // Formation / party screen: pick up to five, change jobs, buy abilities with JP, and set the secondary skillset and
 // the reaction / support / movement slots. Every change autosaves. From a battle node the last row is "Depart".
 // Focus: roster list -> (Enter) unit commands -> (Enter) picker. Esc steps back out; Esc on the roster leaves.
@@ -230,6 +232,8 @@ export async function show(el, arg, { go }) {
       { id: 'support', label: "Suporte", enabled: eq.support.length > 0, right: eq.support.length ? '' : "nenhum ainda", desc: "Bônus passivo sempre ativo." },
       { id: 'movement', label: "Movimento", enabled: eq.movement.length > 0, right: eq.movement.length ? '' : "nenhum ainda", desc: "Habilidade passiva que altera o movimento desta unidade." },
     ];
+    const profile = companyProfile(r.key);
+    if (profile) items.push({id:'chronicle',label:'História e técnicas',desc:profile.title});
     const d = win(null, 'fm-desc'); el.appendChild(d);
     const m = menu(w.querySelector('.k-body'), items, { onBack: closeCmd, onPick: (it) => cmdPick(r, it), onMove: (it) => { d.querySelector('.k-body').innerHTML = `<b>${esc(it.label)}</b> <span class="k-small">${esc(it.desc || '')}</span>`; } });
     cm = { w, m, d }; hint('cmd');
@@ -237,6 +241,13 @@ export async function show(el, arg, { go }) {
   const refresh = (r, reopenAt) => { const keep = rsel; buildRoster(); rm.set(keep); drawUnit(r); if (reopenAt != null) { openCmd(r); cm.m.set(reopenAt); } };
   const cmdPick = async (r, it) => {
     const at = cm.m.sel;
+    if (it.id === 'chronicle') {
+      const p = companyProfile(r.key); if (!p) return;
+      mode = 'dlg'; cm.m.release();
+      const html = `<b>${esc(p.role)}</b><br><br>${esc(p.bio)}<br><br><i>“${esc(p.quote)}”</i><br><br><b>Técnicas pessoais</b>${personalKit(r.key,r.cls)?'':' (classe de origem)'}<br>${p.skills.map(id=>`<br><b>${esc(ABILITIES[id].name)}</b> — ${esc(ABILITIES[id].desc)}`).join('')}`;
+      await dialog(p.title, html, [{id:'close',label:'Voltar'}], {cls:'company-chronicle'});
+      refresh(r, at); return;
+    }
     if (it.id === 'deploy') { toggle(r); refresh(r, at); return; }
     if (it.id === 'equip') {
       closeCmd(); mode = 'equip'; hint('equip');

@@ -510,6 +510,21 @@ export function objectiveFor(b, units, party = []) {
   return out;
 }
 
+// Extra character moments after the first victories. Appended rather than inserted:
+// the original staged scenes refer to the original line indices.
+BATTLES.find(b=>b.id==='b1').outro.push(
+  ['tobin', 'Meu pai me ensinou a atravessar este rio sem chamar atenção. Hoje quase perdi vocês na margem em que cresci.'],
+  ['aldric', 'Você nos avisou a tempo, Tobin. Uma boa mira começa com saber onde olhar.'],
+  ['seren', 'Vamos cuidar dos feridos antes de seguir. A guerra já me ensinou o preço da pressa.']);
+BATTLES.find(b=>b.id==='b2').outro.push(
+  ['pell', 'Na ferraria de Hollin eu sabia consertar escudos. Achei que saber usá-los seria mais fácil.'],
+  ['brannoc', 'Você ficou ao lado dos outros quando teve medo. É assim que se aprende.'],
+  ['ysolde', 'Aquelas inscrições na caixa me lembram manuscritos da guerra. Se a pedra for o que suspeito, precisamos saber por que a Coroa a queria.']);
+BATTLES.find(b=>b.id==='b3').outro.push(
+  ['brannoc', 'Conheci Varg antes de entrar na companhia. Já dividimos pagamento e fogueira. Depois ele começou a vender informações de quem nos contratava.'],
+  ['aldric', 'Entendo. Mas o que ele escolheu não decide quem você é.'],
+  ['brannoc', 'Então vamos a Lornhill. Desta vez ninguém fica para trás.']);
+
 export const NODE = Object.fromEntries(BATTLES.map((b) => [b.id, b]));
 export const battleById = (id) => NODE[id] || null;
 

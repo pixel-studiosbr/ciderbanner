@@ -1,3 +1,4 @@
+import { personalKit } from './company.js';
 import * as THREE from 'three';
 import { HSTEP } from '../core/config.js';
 import { ABILITIES, CLASSES, STATUS, REACTIONS, Engine, KO_TURNS, stat, facingFrom, effectTiles, isRanged, weaponOf } from './rules.js';
@@ -209,8 +210,8 @@ export class Battle {
   }
   async playAbility(start, inner) {
     const u = start.unit, ab = start.ability, target = start.target, id = start.id; const s = this.spriteOf(u);
-    const label = start.earthsong ? start.earthsong.name : ab.name;
-    this.ui.announce(start.reaction ? `${REACTIONS[u.reaction]?.name || label}!` : id === 'attack' ? '' : label);
+    const label = start.earthsong ? start.earthsong.name : (id === 'attack' && personalKit(u.companyKey, u.cls)?.attack) || ab.name;
+    this.ui.announce(start.reaction ? `${REACTIONS[u.reaction]?.name || label}!` : id === 'attack' && !personalKit(u.companyKey, u.cls) ? '' : label);
     this.emit('abilityStart', { unit: u, ability: ab, id, target, reaction: start.reaction });
     this.overlay.showTarget(start.tiles);
     s.facing = u.facing;

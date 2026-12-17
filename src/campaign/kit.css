@@ -289,3 +289,7 @@ body .k-manual .k-man .keys { flex-wrap: wrap; white-space: normal; row-gap: 2px
 .op-key.cap { background: linear-gradient(180deg, #ffe8a0, #c9982e); }
 .k-bar { background: rgba(0,0,0,.28); border-color: #8f6c26; box-shadow: inset 0 1px 0 rgba(0,0,0,.5), 1px 1px 0 rgba(255,255,255,.18); }
 .k-portrait { border-color: #8f6c26; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 2px 3px 0 rgba(0,0,0,.6), -1px -1px 0 rgba(247,230,172,.35); }
+
+/* Optional character chronicle, independent of the normal formation HUD. */
+.k-overlay .company-chronicle { width:min(560px,calc(100vw - 24px));min-width:0;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain; }
+.k-dialog.company-chronicle p {white-space:normal;overflow-wrap:break-word;line-height:1.35;}

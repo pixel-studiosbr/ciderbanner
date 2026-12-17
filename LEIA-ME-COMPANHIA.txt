@@ -1,0 +1,10 @@
+CINDERBANNER — CRÔNICAS DA COMPANHIA DAS CINZAS
+Atualização incremental para a Reconstrução Tática + HUD Limpa.
+Extraia sobre a raiz do projeto; substitua os arquivos indicados. Não apague o restante do jogo.
+
+Seis personagens originais (incluindo Pell, reserva): 18 técnicas pessoais, três por personagem.
+Os ataques comuns mantêm as regras da arma equipada, com nomes individuais. As técnicas pessoais usam os efeitos e as animações existentes. As habilidades de classe aprendidas são preservadas no save; as assinaturas iniciais redundantes são substituídas no conjunto equipado enquanto o personagem estiver em sua classe de origem. Ao trocar de classe, o conjunto dessa classe volta a ser usado. Recrutas genéricos e inimigos continuam com seus conjuntos originais.
+As biografias são uma expansão original da narrativa, sem modificar os acontecimentos centrais. O prólogo e as cenas depois das três primeiras vitórias foram ampliados. Consulte Estado durante o combate ou História e técnicas no menu de formação.
+Salvamentos existentes são lidos sem alteração de versão. Não há alteração no Firebase, mapas, câmera ou geometria da HUD principal.
+
+Validação: node tools/checks/company.mjs (18 técnicas, 6 personagens, seleção de alvos e snapshot/restore); node src/game/rewindtest.mjs n=4 (21 verificações); npm run test:pixel (40 IDs). Sintaxe dos JS alterados verificada. Compilação Vite e teste visual WebGL/mobile não executados; balanceamento integral da campanha ainda precisa de teste jogável.

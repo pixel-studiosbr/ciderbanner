@@ -42,7 +42,7 @@ export async function show(el, _arg, { go }) {
       }
       eraseSave(); played(); const s = newGame(); m.release();
       const first = BATTLES[0];
-      return go('story', { battle: first.id, lines: prefs().fluid ? OPENING : [first.intro[0], OPENING[1], ...first.intro.slice(1)], then: prefs().fluid ? 'depart' : 'formation', prologue: true, fullIntro: prefs().fluid, save: s });
+      return go('story', { battle: first.id, lines: OPENING, then: prefs().fluid ? 'depart' : 'formation', prologue: true, fullIntro: true, save: s });
     }
     if (it.id === 'pixel-id' || it.id === 'pixel-medals') { m.release(); await openPixel(it.id === 'pixel-id' ? 'id' : 'medals'); return build(); }
     if (it.id === 'options') { m.release(); await openOptions(); build(); }
