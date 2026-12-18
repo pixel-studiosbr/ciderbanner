@@ -1,0 +1,44 @@
+CINDERBANNER — FILTRO MODERNO E CORREÇÃO DO ATAQUE
+Atualização incremental para a versão Crônicas da Companhia das Cinzas,
+com HUD limpa e sprites originais (após RESTAURAR VISUAL ORIGINAL).
+
+INSTALAÇÃO
+1. Faça uma cópia do projeto atual.
+2. Se ainda estiver usando os sprites ilustrados/animados da atualização
+   anterior, aplique primeiro Cinderbanner_Restaurar_Visual_Original.zip.
+3. Extraia este ZIP na raiz do projeto (onde estão src/, public/ e package.json).
+   Autorize substituir os arquivos existentes. Não apague a pasta public/.
+4. Execute npm run build, como de costume, e faça a publicação manual.
+   Não há mudanças no GitHub, Firebase, Pixel ID, câmera, fontes ou sprites.
+
+ACABAMENTO VISUAL
+- Pós-processamento do tabuleiro já existente: sombras mais abertas, tonalidade
+  equilibrada, realces e contraste mais suaves, menos vinheta e granulação.
+- Ajustes de cor nos fundos do título, mapa, narrativa, loja e resultados.
+- Fonte e elementos da interface permanecem intactos. Não foi adicionada
+  nenhuma passagem de renderização ao pipeline 3D.
+- Para comparar a aparência original numa batalha de teste, use
+  ?battle=1&look=classic no endereço do jogo. Sem o parâmetro, vale o filtro novo.
+
+ATACAR
+Antes, a opção ficava desativada sempre que não havia inimigos dentro do alcance
+atual da arma. No mapa ampliado, todos os heróis começam fora de alcance.
+Agora, quando a unidade ainda pode atacar:
+  Vermelho: inimigo ao alcance; selecione para atacar.
+  Laranja: inimigo alcançável com o movimento restante; selecione, confira o
+  percurso e confirme Avançar e atacar.
+  Azul: movimento permitido; se não há alvos alcançáveis neste turno, escolha
+  uma casa para se aproximar. A ação de ataque não é consumida.
+O alcance das armas, terreno, altura, ação por turno, estados e outros
+limites do combate continuam sendo respeitados. Cancelar a confirmação de
+aproximação não gasta movimento/ataque. Ataques já utilizados ou bloqueados
+por estados continuam indisponíveis.
+
+VERIFICAÇÃO
+13 cenários de planejamento + mapa inicial real; 8 fluxos do controlador;
+18 habilidades personalizadas; 21 mapas e ordem de fases verificados.
+Sintaxe JS verificada e fragment shader compilado e linkado via OpenGL ES 2.0.
+Testes do controlador usam um adaptador de UI e substituto das funções
+matemáticas do Three.js neste ambiente. O jogo completo não foi executado no
+navegador/celular, pois as dependências e o navegador local estavam indisponíveis.
+Recomenda-se testar visual e controles no desktop e no celular antes de publicar.

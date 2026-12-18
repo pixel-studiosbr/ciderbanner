@@ -374,6 +374,7 @@ export class UI {
   // help line for the highlighted command / ability
   helpFor(it) {
     if (!it) return '';
+    if (it.hint) return it.hint;
     const u = this.battle?.active || window.__GAME__?.battle?.active;
     if (it.id === 'set:p' || it.id === 'set:s') { const cls = it.id === 'set:p' ? u?.cls : u?.secondary; return `${SKILLSET[cls] || CLASSES[cls]?.name || it.label}: ${it.id === 'set:p' ? "esta classe" : "a secundária"} — habilidades.`; }
     if (u && ABILITIES[it.id] && it.id !== 'attack') {
@@ -467,7 +468,7 @@ export class UI {
     const rows = items.map((it, i) => {
       const extra = commands && i >= 5;
       const cost = it.quantity != null ? `×${it.quantity}` : it.mp ? `${it.mp} MP` : '';
-      return `<div class="item ${extra ? 'cmd-extra' : ''} ${it.enabled === false ? 'dim' : ''} ${i === this.menuSel ? 'sel' : ''}" data-i="${i}" role="option" aria-selected="${i === this.menuSel}" aria-disabled="${it.enabled === false}">${commands ? `<span class="cmd-symbol" aria-hidden="true">${glyphs[it.id] || '·'}</span>` : ''}<span class="cmd-label">${esc(it.label)}</span>${cost ? `<span class="mp">${esc(cost)}</span>` : ''}</div>`;
+      return `<div class="item ${extra ? 'cmd-extra' : ''} ${it.enabled === false ? 'dim' : ''} ${i === this.menuSel ? 'sel' : ''}" data-i="${i}" role="option" aria-selected="${i === this.menuSel}" aria-disabled="${it.enabled === false}"${it.hint ? ` title="${esc(it.hint)}"` : ''}>${commands ? `<span class="cmd-symbol" aria-hidden="true">${glyphs[it.id] || '·'}</span>` : ''}<span class="cmd-label">${esc(it.label)}</span>${cost ? `<span class="mp">${esc(cost)}</span>` : ''}</div>`;
     });
     m.innerHTML = `<div class="tab">${esc(commands ? 'Comandos' : this.menuTitle)}</div>${commands ? '<button type="button" class="cmd-more" aria-expanded="false" aria-label="Mais comandos" title="Estado e batalha automática">⋯</button>' : ''}<div class="cmd-rows" role="listbox" aria-label="${esc(commands ? 'Comandos' : 'Opções')}">${commands ? rows.slice(0,5).join('') + `<div class="cmd-secondary" hidden>${rows.slice(5).join('')}</div>` : rows.join('')}</div>${commands ? '' : '<div class="cmd-detail" hidden></div>'}`;
     if (commands) m.querySelector('.cmd-more').onclick = (e) => { e.stopPropagation(); this.showMore(m.querySelector('.cmd-secondary').hidden); };

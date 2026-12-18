@@ -1,6 +1,7 @@
 import { init as initPixel, played as pixelPlayed } from './pixel/service.js';
 import './pixel/pixel.css';
 import './ui/tactics-theme.css';
+import './ui/visual-finish.css';
 void initPixel();
 // Entry router. The capture harness, the editor's playtest and every probe open the game with a query string
 // (?mode=, ?map=, ?scenario=, ?battle=1, ?auto=, ?seed=, ...): any key other than ?screen= boots straight into the
@@ -8,6 +9,7 @@ void initPixel();
 // `ready` gate are published there unchanged). A bare URL, or ?screen=<title|map|results|...>, opens the campaign
 // shell: title, world map, story, formation and results screens (src/campaign/shell.js), which carry no three.js.
 const q = new URLSearchParams(location.search);
+if (q.get('look') === 'classic') document.documentElement.dataset.look = 'classic';
 if (q.has('slot') || (q.has('screen') && q.get('screen') !== 'title')) pixelPlayed();
 // Keys the campaign shell itself reads (shell.js): screen, and node (Formation's destination, so a reload returns to it).
 const SHELL_KEYS = new Set(['screen', 'node']);

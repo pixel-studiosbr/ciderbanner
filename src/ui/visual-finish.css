@@ -1,0 +1,15 @@
+/* Cinderbanner visual finish: same imagery and typeface, clearer art.
+   Select image/backdrop layers only; do not apply a filter to the entire DOM,
+   since it would blur text and unnecessarily rasterize touch controls. */
+#shell .s-title .t-bg { filter: saturate(1.04) contrast(1.025) brightness(1.055); }
+#shell .wm-map { filter: saturate(1.065) contrast(1.035) brightness(1.035); }
+#shell .st2-bg { filter: saturate(1.035) contrast(1.025) brightness(.89); }
+#shell .st2-bg.region { filter: blur(1.5px) saturate(.85) brightness(.77); }
+#shell .st-map { filter: blur(1.5px) saturate(.88) contrast(1.015) brightness(.78); }
+#shell .sh-bg { filter: blur(2px) saturate(.90) brightness(.61); }
+#shell .rs-bg { filter: blur(3px) saturate(.84) contrast(1.015) brightness(.52); }
+/* Let the GPU grade set the depth of the battle; avoid a second heavy,
+   stacking edge-darkening layer. This overlay has no pointer events. */
+body #ui #vignette { opacity: .48; }
+/* Classic diagnostic mode is scoped to the battle, keeping its old overlay. */
+html[data-look="classic"] body #ui #vignette { opacity: 1; }

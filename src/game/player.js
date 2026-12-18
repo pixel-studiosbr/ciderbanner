@@ -3,6 +3,7 @@ import { pickMapTile } from '../world/tilepick.js';
 import { screenToTile } from '../render/camera.js';
 import { ABILITIES, CLASSES, STATUS, REACTIONS, SUPPORTS, MOVEMENTS, COUNTER_REACTIONS, effectTiles, targetTiles, computeEffect, hitChance, stat, abilityInfo, abilityCT, abilityRange, weaponRange, isRanged, isShaped, facingFrom } from './rules.js';
 import { SKILLSET } from './data.js';
+import { canBasicAttack, basicAttackField, basicAttackTargets, planBasicAttacks } from './attack-plan.js';
 import { threatCount, strikeZone, decide as aiDecide } from './ai.js';
 import { prefs } from '../ui/prefs.js';
 import { installTouch } from '../ui/touch-controls.js';   // Options: end-turn prompt, confirm actions
@@ -150,13 +151,7 @@ export class PlayerController {
     this.pick = (t) => { if (ok.has(`${t.x},${t.z}`)) done(t); else this.ui.refuse?.(valid.length ? "Fora do alcance: escolha uma casa dentro do campo." : "Nada ao alcance.", t); };
     this.cancel = () => done(null);
   });
-  attackTargets(u) {
-    const E = this.battle.engine, ab = ABILITIES.attack;
-    return targetTiles(u, this.battle.map, ab).filter((t) => {
-      const m = this.battle.map.at(t.x, t.z);
-      return m && !m.void && E.victims(u, ab, t).some(v => !v.ko && E.teamOf(v) !== E.teamOf(u));
-    });
-  }
+  attackTargets(u) { return basicAttackTargets(this.battle.engine, u); }
   unitAt(x, z) { return this.battle.units.find((u) => !u.removed && !u.airborne && u.x === x && u.z === z); }
   // hover card for any unit under the cursor while no ability is being aimed
   showHoverCard(h) {
@@ -218,13 +213,19 @@ export class PlayerController {
       const canMove = E.canMove(u), canAct = E.canAct(u);
       if(E.teamTurns && !canMove && !canAct) break; const undo = u.moved && !u.acted && !u.charging && !!b.moveSnap;
       this.previewStrip({ reset: this.waitReset(u) });
-      const walkTiles = canMove ? E.reach(u).tiles : [];
-      const attacks = canAct && abilityInfo(u, 'attack').usable ? this.attackTargets(u) : []; this.quickAttackSet = new Set(attacks.map(t => `${t.x},${t.z}`));
+      const reach = canMove ? E.reach(u) : null;
+      const walkTiles = reach?.tiles || [];
+      const canAttack = canBasicAttack(E, u);
+      const attacks = canAttack ? planBasicAttacks(E, u, reach) : [];
+      const direct = attacks.filter(t => !t.approach), advance = attacks.filter(t => t.approach);
+      this.quickAttackSet = new Set(attacks.map(t => `${t.x},${t.z}`));
+      const attackHint = !canAttack ? (u.acted ? 'Já agiu neste turno.' : u.statuses.disable ? 'Ação bloqueada por um estado.' : u.charging ? 'Preparando uma habilidade.' : 'Ataque indisponível neste momento.') :
+        direct.length ? 'Escolha um inimigo em vermelho.' : advance.length ? 'Escolha um inimigo em laranja para avançar e atacar.' : 'Inimigos fora do alcance. Aproxime-se.';
       const skills = u.abilityList.filter((id) => id !== 'attack' && ABILITIES[id] && !ABILITIES[id].hidden && !ABILITIES[id].item);
       const consumables = u.abilityList.filter((id) => ABILITIES[id]?.item && !ABILITIES[id].hidden);
       const items = [
         undo ? { label: "Desfazer movimento", id: 'undo' } : { label: "Mover", id: 'move', enabled: canMove },
-        { label: "Atacar", id: 'quickattack', enabled: attacks.length > 0 },
+        { label: "Atacar", id: 'quickattack', enabled: canAttack, hint: attackHint },
         { label: "Habilidade", id: 'act', enabled: canAct && skills.some((id) => abilityInfo(u, id).usable) },
         { label: "Item", id: 'items', enabled: canAct && consumables.some((id) => abilityInfo(u, id).usable) },
         { label: "Esperar", id: 'wait' },
@@ -232,11 +233,18 @@ export class PlayerController {
       ];
       // At the command menu, hovering another unit shows its card and, for an enemy, where it can walk next turn (red)
       // and the ring its weapon / skills reach beyond that (orange): together, every tile it can strike.
-      if ((this.battle.engine.teamTurns || prefs().fluid)) { if (canMove) this.overlay.showMove(walkTiles); if (attacks.length) this.overlay.showTarget(attacks); this.ui.announce('Azul: mover · Vermelho: atacar'); }
+      if ((this.battle.engine.teamTurns || prefs().fluid)) {
+        if (canMove) this.overlay.showMove(walkTiles);
+        if (direct.length) this.overlay.showTarget(direct);
+        if (advance.length) this.overlay.showArea(advance);
+        this.ui.announce(advance.length ? 'Vermelho: atacar · Laranja: avançar e atacar' :
+          direct.length ? 'Azul: mover · Vermelho: atacar' :
+          canAttack && canMove ? 'Azul: mover · Aproxime-se do inimigo' : 'Escolha um comando');
+      }
       this.onHover = (h) => { if(E.teamTurns){this.ui.forecast(null);return;} this.showHoverCard(h); if (prefs().fluid) return; this.overlay.clear(); this.overlay.showActive(u.x, u.z); const v = h && this.unitAt(h.x, h.z);
         if (v && !v.ko && E.teamOf(v) !== E.teamOf(u)) { const zn = strikeZone(E, v); this.overlay.showThreat(zn.walk, zn.strike); } };
       // the CT strip follows the highlighted command: Move / Act / Wait each show where this unit's next turn lands
-      const onSel = (it) => { if ((this.battle.engine.teamTurns || prefs().fluid)) return; const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
+      const onSel = (it) => { if (it?.id === 'quickattack') this.ui.announce('Atacar · ' + attackHint); if ((this.battle.engine.teamTurns || prefs().fluid)) return; const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
       // Board shortcuts open a preview, never commit a move/attack on the first click.
       let shortcut = null;
       this.quickBoard = (h) => {
@@ -279,7 +287,7 @@ export class PlayerController {
         continue;
       }
       if (choice.id === 'act' || choice.id === 'quickattack' || choice.id === 'items') {
-        const acted = choice.id === 'quickattack' ? await this.aim(u, 'attack', shortcut) : choice.id === 'items' ? await this.itemMenu(u, consumables) : await this.actMenu(u);
+        const acted = choice.id === 'quickattack' ? await this.quickAttack(u, shortcut) : choice.id === 'items' ? await this.itemMenu(u, consumables) : await this.actMenu(u);
         if (this.decided() || u.ko) break;
         if (acted && (u.moved || !E.canMove(u))) { const f = await this.pickFacing(u, false); result = { done: true, facing: f }; break; }
         continue;
@@ -288,6 +296,105 @@ export class PlayerController {
     this.onHover = null; this.ui.forecast(null); this.overlay.clear(); this.overlay.showFacing(0, 0, null); this.overlay.setCursor(null); this.cursor = null; this.busyTurn = null;
     if (this.heatOn) this.overlay.setHeat?.(null);   // the map is a planning aid: it is off the field while the others move
     return result;
+  }
+  // One attack command for close targets and enemies reachable with this turn's
+  // remaining move. An approach always requires explicit confirmation.
+  async quickAttack(u, initial = null) {
+    const b = this.battle, E = b.engine, ab = ABILITIES.attack, ov = this.overlay;
+    if (!canBasicAttack(E, u)) { this.ui.refuse?.('A ação deste turno não está disponível.'); return false; }
+    const reach = E.canMove(u) ? E.reach(u) : null;
+    const plans = planBasicAttacks(E, u, reach);
+    const cleanup = () => {
+      this.onHover = h => this.showHoverCard(h); this.ui.forecast(null);
+      ov.clear(); ov.showActive(u.x, u.z); this.ui.announce('');
+    };
+    const range = abilityRange(u, ab);
+    if (!plans.length) {
+      // Do not hide/disable the command simply because the board is large.
+      // Let the player inspect weapon range or move closer without spending an action.
+      ov.clear(); ov.showActive(u.x, u.z);
+      if (reach?.tiles.length) {
+        ov.showMove(reach.tiles);
+        this.ui.announce(`Atacar · Inimigos fora do alcance (${range}). Escolha uma casa azul para se aproximar.`);
+        this.onHover = h => {
+          ov.clear(); ov.showActive(u.x, u.z); ov.showMove(reach.tiles);
+          const path = reach.path(h.x, h.z);
+          if (path && !reach.teleport) ov.showArea(path.map(([x,z]) => ({x,z})));
+          this.showHoverCard(h);
+        };
+        const t = await this.pickTile(reach.tiles, 'move');
+        cleanup();
+        if (t && E.canMove(u) && E.reach(u).path(t.x,t.z)) {
+          await b.moveTo(u,t); this.cursor = { x:u.x, z:u.z };
+          this.camera.followIfOutside(b.worldPos(u.x,u.z,.6));
+        }
+      } else {
+        ov.showTarget(basicAttackField(E, u));
+        this.ui.announce(`Atacar · Nenhum inimigo no alcance da arma (${range}).`);
+        await this.menu([{label:'Voltar',id:'back'}], 'back', {title:'Fora de alcance'});
+        cleanup();
+      }
+      return false;
+    }
+    const direct = plans.filter(p => !p.approach), advance = plans.filter(p => p.approach);
+    const at = h => h && plans.find(p => p.x === h.x && p.z === h.z);
+    const paint = h => {
+      ov.clear(); ov.showActive(u.x,u.z);
+      if (direct.length) ov.showTarget(direct);
+      if (advance.length) ov.showArea(advance);
+      const p = at(h);
+      if (!p) { this.showHoverCard(h); return; }
+      const v = E.units.find(o => o.id === p.targetId);
+      if (!v) { this.ui.forecast(null); return; }
+      if (p.approach && reach) {
+        const path = reach.path(p.from.x,p.from.z);
+        ov.showMove(path?.length ? path.map(([x,z])=>({x,z})) : [p.from]);
+      }
+      const actor = p.approach ? {...u, ...p.from, moved:true, movedTiles:p.from.d} : u;
+      const info = this.forecastFor(actor,v,ab,null,{units:b.units},1,0);
+      if (p.approach) {
+        info.ability = {...ab,name:'Avançar e atacar'};
+      }
+      this.ui.forecast(info);
+    };
+    this.onHover = paint;
+    this.ui.announce(advance.length ? 'Atacar · Vermelho: atacar agora. Laranja: avançar e atacar.' : `Atacar · Alcance ${range}. Escolha um inimigo em vermelho.`);
+    this.previewStrip({ reset: u.moved || advance.length ? 0 : 20 });
+    const first = at(initial) || direct[0] || advance[0];
+    this.moveCursor(first.x,first.z); paint(first);
+    const fast = E.teamTurns || prefs().fluid;
+    const target = fast && at(initial) ? initial : await this.pickTile(plans,'target');
+    const plan = at(target);
+    if (!plan) { cleanup(); return false; }
+    // Choosing an out-of-range foe does NOT commit movement or attack until
+    // the player sees where the unit will stand and confirms.
+    if (plan.approach || (!fast && prefs().confirm)) {
+      paint(plan); this.onHover = null;
+      this.ui.announce(plan.approach ? `Avançar e atacar · ${plan.from.d} casa(s) de movimento. Confirmar?` : 'Atacar · Executar golpe?');
+      const choice = await this.menu([{label:plan.approach?'Avançar e atacar':'Executar',id:'exec'},{label:'Cancelar',id:'no'}],'no',{title:plan.approach?'Avançar e atacar':'Atacar'});
+      if (choice.id !== 'exec') { cleanup(); return false; }
+    }
+    cleanup();
+    if (plan.approach) {
+      // Validate the chosen destination again: no free moves or teleports.
+      if (!E.canMove(u) || !E.reach(u).path(plan.from.x,plan.from.z)) {
+        this.ui.refuse?.('O caminho não está mais disponível.'); return false;
+      }
+      const moved = await b.moveTo(u,plan.from);
+      if (!moved) return false;
+      this.cursor = {x:u.x,z:u.z}; this.camera.followIfOutside(b.worldPos(u.x,u.z,.6));
+    }
+    // Movement effects can change a target. Never spend the action on an empty
+    // tile or a different unit; recalculate actual weapon range after moving.
+    const foe = E.units.find(o => o.id === plan.targetId);
+    if (!canBasicAttack(E,u) || !foe || foe.ko || foe.removed || foe.airborne || foe.statuses.vanish ||
+        E.teamOf(foe) === E.teamOf(u) || foe.x !== plan.x || foe.z !== plan.z ||
+        !basicAttackTargets(E,u).some(t => t.x === plan.x && t.z === plan.z)) {
+      this.ui.refuse?.('O inimigo não está mais ao alcance.'); return false;
+    }
+    await b.useAbility(u,'attack',{x:plan.x,z:plan.z});
+    this.cursor = {x:u.x,z:u.z};
+    return !!u.acted;
   }
   // Skills and consumables are separate commands. Both use the original targeting and action economy.
   async itemMenu(u, list) {

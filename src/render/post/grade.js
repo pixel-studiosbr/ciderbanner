@@ -32,10 +32,13 @@ import * as THREE from 'three';
 //     as the same flat sticker. Fitted to the diorama bounds by pipeline.js, not guessed.
 //  8. vignette
 export const GradeShader = {
-  name: 'FFTGradeShader',
+  name: 'CinderbannerGradeShader',
   uniforms: {
     tDiffuse: { value: null },
     tDepth: { value: null },
+    // Modern finish is arithmetic within the existing pass (no new render targets).
+    // ?look=classic restores the pre-update battle grading for comparison.
+    modernFinish: { value: typeof location !== 'undefined' && new URLSearchParams(location.search).get('look') === 'classic' ? 0.0 : 1.0 },
     exposure: { value: 1.32 },
     knee: { value: 0.88 },
     // Pivot of the shadow-gamma curve. r2 anchored it at 0.94, which pulled every lit surface below it DOWN as well
@@ -107,7 +110,7 @@ export const GradeShader = {
   fragmentShader: /* glsl */`
     precision highp float;
     uniform sampler2D tDiffuse; uniform sampler2D tDepth;
-    uniform float exposure, knee, shadowPivot, shadowGamma, splitStrength, vibrance, saturation, contrast;
+    uniform float exposure, knee, shadowPivot, shadowGamma, splitStrength, vibrance, saturation, contrast, modernFinish;
     uniform float skyGlowAmt, horizon, skyLean, skyStrength, skyCeil, grain, depthCue, vignette, aspect, rain, stars, ash, time;
     uniform vec3 shadowTint, highTint, lift, skyTop, skyMid, skyLow, skyFloor, hazeColor;
     uniform vec2 sunScreen, depthCueRange;
@@ -162,20 +165,28 @@ export const GradeShader = {
       col = tonemap(col);
 
       // shadow gamma about the sunlit pivot: highlights (sprites, VFX) barely move, shadows drop away
-      col = shadowPivot * pow(max(col, 0.0) / shadowPivot, vec3(shadowGamma));
+      float look = clamp(modernFinish, 0.0, 1.0);
+      // A slightly softer toe opens dark armor, faces and board details while
+      // retaining the existing day/night mood and the absolute black point.
+      float gamma = mix(shadowGamma, max(1.0, shadowGamma - 0.18), look);
+      col = shadowPivot * pow(max(col, 0.0) / shadowPivot, vec3(gamma));
 
       // split tone
       float l = dot(col, LUMA);
       float sh = 1.0 - smoothstep(0.015, 0.34, l); float hi = smoothstep(0.28, 0.85, l);
-      vec3 tint = mix(vec3(1.0), shadowTint, sh * splitStrength) * mix(vec3(1.0), highTint, hi * splitStrength);
+      float split = splitStrength * mix(1.0, 0.77, look);
+      vec3 tint = mix(vec3(1.0), shadowTint, sh * split) * mix(vec3(1.0), highTint, hi * split);
       col *= tint;
 
       // vibrance + saturation
       float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b)); float sat = mx - mn;
       float l2 = dot(col, LUMA);
-      col = mix(vec3(l2), col, saturation + vibrance * (1.0 - sat));
+      // Tame over-saturated effects; lift muted natural tones without recolouring sprites.
+      float boost = saturation + vibrance * (1.0 - sat);
+      float chroma = mix(boost, clamp(boost, 0.92, 1.26) + 0.06 * (1.0 - clamp(sat,0.0,1.0)), look);
+      col = mix(vec3(l2), col, chroma);
       // contrast around linear mid-grey (0.18)
-      col = (col - 0.18) * contrast + 0.18;
+      col = (col - 0.18) * mix(contrast, max(1.0, contrast - 0.045), look) + 0.18;
       col = max(col, 0.0);
       // lifted blacks inside the diorama so shadows stay readable and coloured, never crushed to mud — but ONLY on
       // surfaces that actually caught some light. Terrain's skirt / bottom cap / void caps are authored pure black on
@@ -187,7 +198,7 @@ export const GradeShader = {
 
       // aerial perspective: the far half of the diorama drifts toward the sky's horizon value. This is the depth
       // cue — near terraces stay saturated and contrasty, far ones lose contrast, so the stack reads as depth.
-      float cue = smoothstep(depthCueRange.x, depthCueRange.y, depth) * depthCue * diorama;
+      float cue = smoothstep(depthCueRange.x, depthCueRange.y, depth) * depthCue * diorama * mix(1.0, 0.90, look);
       vec3 haze = hazeColor;   // decoupled from the sky palette on purpose - see the hazeColor note above
       col = mix(col, haze, cue * smoothstep(0.0, 0.05, l2));   // same black gate: the cut edge never hazes
 
@@ -259,14 +270,23 @@ export const GradeShader = {
       }
       // vignette, on everything, gentle and elliptical
       vec2 p = (vUv - 0.5) * vec2(aspect, 1.0); float r = length(p) / 0.95;
-      col *= 1.0 - vignette * smoothstep(0.28, 1.30, r);
+      col *= 1.0 - vignette * mix(1.0, 0.60, look) * smoothstep(0.28, 1.30, r);
 
       // dither: an 8-bit vertical sky gradient bands badly without it — but the dither belongs in DISPLAY space,
       // where one code value is one code value everywhere. Applied in linear space (as r2 did) the same amplitude is
       // sub-LSB in the highlights and ~50 code values in the void, which is exactly the grain the critic measured.
       vec3 outc = toSRGB(clamp(col, 0.0, 1.0));
+      // Final display-space colour finish: black and white stay anchored,
+      // midtone clarity improves, and highlights are not clipped by a hard
+      // brightness multiplier. No neighbourhood samples, blur or upscaling.
+      float dl = dot(outc, LUMA);
+      float shadowLift = 0.12 * dl * (1.0 - dl) * (1.0 - smoothstep(0.58,0.94,dl));
+      vec3 opened = outc + shadowLift * (1.0 - outc);
+      float mid = 4.0 * dl * (1.0 - dl);
+      vec3 grade = opened + vec3(0.004,0.007,0.010) * mid * (1.0 - smoothstep(0.35,0.78,dl));
+      outc = mix(outc, grade, look);
       float n = hash(floor(gl_FragCoord.xy)) - 0.5;
-      outc += n * grain;
+      outc += n * grain * mix(1.0, 0.65, look);
 
       gl_FragColor = vec4(clamp(outc, 0.0, 1.0), 1.0);
     }`,
