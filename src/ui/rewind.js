@@ -20,8 +20,8 @@ export function installRewindThumbs(g) {
   const at = (t) => (t && Number.isFinite(t.x) ? battle.units.find((v) => v.x === t.x && v.z === t.z && !v.removed) : null);
   battle.on('snapshot', ({ snapshot: s }) => { cur = s; });
   battle.on('moveEnd', ({ unit }) => { if (mine(unit)) cur.moved = true; });
-  battle.on('abilityStart', (e) => { if (!mine(e.unit) || e.reaction || cur.act) return; const v = at(e.target); cur.act = { ab: e.ability?.name || "Agir", tgt: v ? (v === e.unit ? 'self' : v.name) : '' }; });
-  battle.on('charge', (e) => { if (!mine(e.unit) || cur.act) return; const v = at(e.target); cur.act = { ab: e.ability?.name || "Magia", tgt: v ? (v === e.unit ? 'self' : v.name) : '', charge: true }; });
+  battle.on('abilityStart', (e) => { if (!mine(e.unit) || e.reaction || cur.act) return; const v = at(e.target); cur.act = { ab: e.ability?.name || "Agir", tgt: v ? (v === e.unit ? 'si mesmo' : v.name) : '' }; });
+  battle.on('charge', (e) => { if (!mine(e.unit) || cur.act) return; const v = at(e.target); cur.act = { ab: e.ability?.name || "Magia", tgt: v ? (v === e.unit ? 'si mesmo' : v.name) : '', charge: true }; });
   battle.on('damage', (e) => { if (!mine(e.unit) || !cur.act) return; cur.act.dmg = (cur.act.dmg || 0) + (e.amount || 0); if (!cur.act.tgt && e.victim) cur.act.tgt = e.victim.name; });
   battle.on('heal', (e) => { if (!mine(e.unit) || !cur.act) return; cur.act.heal = (cur.act.heal || 0) + (e.amount || 0); });
   battle.on('turnEnd', ({ unit }) => { if (mine(unit)) cur.ended = true; });

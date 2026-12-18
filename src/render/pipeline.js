@@ -208,7 +208,10 @@ export function createPipeline(canvas) {
   // element screenshot fires exactly one resize, so every screenshot in a grade sweep captured the defaults. Found
   // in r5 when shadowGamma 1.45 -> 3.0 produced a byte-identical frame. Recorded here and re-applied in build().
   const gradeOverrides = {};
-  onPrefs((o) => { if (passes?.grade?.uniforms?.snesFilter && !('snesFilter' in gradeOverrides)) passes.grade.uniforms.snesFilter.value = o.snesFilter ? 1.0 : 0.0; });
+  onPrefs((o) => {
+    if (passes?.grade?.uniforms?.snesFilter && !('snesFilter' in gradeOverrides)) passes.grade.uniforms.snesFilter.value = o.snesFilter ? 1.0 : 0.0;
+    if (passes?.grade?.uniforms?.tiltShift && !('tiltShift' in gradeOverrides)) passes.grade.uniforms.tiltShift.value = o.tiltShift ? 1.0 : 0.0;
+  });
   function applyGrade(pass, u) {
     for (const k in u) { const v = pass.uniforms[k]; if (!v) continue; if (v.value?.set && typeof u[k] !== 'number') v.value.set(...[].concat(u[k])); else v.value = u[k]; }
   }
@@ -274,9 +277,9 @@ export function createPipeline(canvas) {
       // colour), so it carries most of the contact darkening: wall/ground junctions, under eaves, prop feet,
       // the inside corners of every terrace. Radius ~0.55 u ≈ half a tile — big enough to read, small enough
       // not to become a dirty smear across open cobble.
-      ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.5, thickness: 0.9, scale: 1.15, samples: tier.aoSamples, distanceFallOff: 0.7, screenSpaceRadius: false });
+      ao.updateGtaoMaterial({ radius: 0.58, distanceExponent: 1.5, thickness: 0.95, scale: 1.25, samples: tier.aoSamples, distanceFallOff: 0.7, screenSpaceRadius: false });
       ao.updatePdMaterial({ lumaPhi: 8, depthPhi: 2.5, normalPhi: 3.5, radius: 3, radiusExponent: 1, rings: 2, samples: tier.pdSamples });
-      ao.blendIntensity = 0.92; ao.output = GTAOPass.OUTPUT.Default; if (q.get('aoapply') !== 'split') ao.useFusedApply();
+      ao.blendIntensity = 1.0; ao.output = GTAOPass.OUTPUT.Default; if (q.get('aoapply') !== 'split') ao.useFusedApply();
       passes.ao = ao; composer.addPass(ao);
     }
     if (opts.bloom) {
@@ -290,6 +293,8 @@ export function createPipeline(canvas) {
     }
     const grade = new ShaderPass(GradeShader); grade.uniforms.tDepth.value = target.depthTexture; grade.uniforms.aspect.value = size.w / size.h;
     grade.uniforms.snesFilter.value = prefs().snesFilter ? 1.0 : 0.0;
+    grade.uniforms.tiltShift.value = prefs().tiltShift ? 1.0 : 0.0;
+    grade.uniforms.texelSize.value.set(1 / Math.max(1, px(size.w)), 1 / Math.max(1, px(size.h)));
     applyGrade(grade, gradeOverrides);
     passes.grade = grade; composer.addPass(grade);
     // MSAA is preferred (it smooths geometry edges without ever touching a magnified sprite texel), but the

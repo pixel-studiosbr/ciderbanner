@@ -24,7 +24,7 @@ import { installTouch } from '../ui/touch-controls.js';   // Options: end-turn p
 // `shape`, so a plus/rank/file/ring/line stops printing as the single tile `ab.area` claims it is.
 const foot = (i) => (i.area ? ` A${i.area}${i.shape ? ' ' + i.shape : ''}` : '');
 const SPEEDS = [1, 1.5, 2, 4];
-const ORD = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+const ORD = (n) => `${n}º`;
 const faceTo = (u, x, z) => { const dx = x - u.x, dz = z - u.z; if (!dx && !dz) return null; return Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? 1 : 3) : (dz >= 0 ? 0 : 2); };
 export class PlayerController {
   constructor(battle, ui, overlay, camera, canvas) {
@@ -177,7 +177,7 @@ export class PlayerController {
     const E = this.battle.engine; const list = E.forecast(8, plan);
     if(E.teamTurns){this.ui.setTurnOrder(list, {k:`Rodada ${E.phaseRound}`,v:E.phaseTeam==='A'?'Aliados':'Inimigos'});return;}
     // the caption counts turns until this unit's next one, looking further ahead than the 7 cells the strip shows
-    let cap = null; if (label) { const long = E.forecast(24, plan); const i = long.findIndex((o) => o.next); cap = { k: label, v: i > 0 ? `${ORD(i)} +${long[i].tick}` : 'later' }; }
+    let cap = null; if (label) { const long = E.forecast(24, plan); const i = long.findIndex((o) => o.next); cap = { k: label, v: i > 0 ? `${ORD(i)} +${long[i].tick}` : 'depois' }; }
     this.ui.setTurnOrder(list, cap);
   }
   // CT reset of ending the turn after `cmd` from here: the genre's 0 / 20 / 40 (both / one / neither of move and act).
@@ -210,7 +210,7 @@ export class PlayerController {
     if (u.auto) { // auto-battle unit: a short window to take control back (Esc / right-click), otherwise the AI plays it
       this.ui.announce(`${u.name}: batalha automática (Esc para assumir controle)`);
       const manual = await new Promise((res) => { const t = setTimeout(() => { this.cancel = null; res(false); }, 700 / (b.speed || 1)); this.cancel = () => { clearTimeout(t); this.cancel = null; res(true); }; });
-      if (!manual) { this.busyTurn = null; this.onHover = null; return null; } u.auto = false; this.ui.announce(`${u.name}: manual`);
+      if (!manual) { this.busyTurn = null; this.onHover = null; return null; } u.auto = false; this.ui.announce(`${u.name}: controle manual`);
     }
     for (;;) {
       if (u.ko || this.decided()) break;

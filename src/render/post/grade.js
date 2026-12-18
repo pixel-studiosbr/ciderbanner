@@ -46,12 +46,12 @@ export const GradeShader = {
     // (a 0.10 linear shadow moves 0.037 -> 0.041) while returning ~12% to the sunlit end. Measured, not guessed.
     shadowPivot: { value: 0.80 },
     shadowGamma: { value: 1.45 },
-    shadowTint: { value: new THREE.Color(0.80, 0.88, 1.22) },
-    highTint: { value: new THREE.Color(1.10, 1.015, 0.90) },
-    splitStrength: { value: 0.90 },
-    vibrance: { value: 0.30 },
-    saturation: { value: 1.18 },
-    contrast: { value: 1.12 },   // applied BEFORE the sky is added, so it steepens the diorama only; p01 stays 0
+    shadowTint: { value: new THREE.Color(0.74, 0.85, 1.26) },
+    highTint: { value: new THREE.Color(1.12, 1.02, 0.90) },
+    splitStrength: { value: 0.95 },
+    vibrance: { value: 0.34 },
+    saturation: { value: 1.20 },
+    contrast: { value: 1.15 },   // applied BEFORE the sky is added, so it steepens the diorama only; p01 stays 0
     lift: { value: new THREE.Color(0.014, 0.024, 0.030) },   // FLOOR of every LIT shadow. Gated by `notBlack` below so terrain's
     //                                                        deliberately-black skirt/caps stay at 0 (CRITIQUE_R2 integration bug 4).
     // --- sky -----------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ export const GradeShader = {
     hazeColor: { value: new THREE.Color(0.06810, 0.05855, 0.06910) },
     depthCue: { value: 0.26 },
     depthCueRange: { value: new THREE.Vector2(0.42, 0.56) },
-    vignette: { value: 0.26 },
+    vignette: { value: 0.32 },
     aspect: { value: 1.77 },
     // R7 moods (lighting.js MOODS). Both default to 0, where the branches below are skipped entirely.
     rain: { value: 0.0 },    // screen-space rain streaks over the whole frame + a slight wet darkening
@@ -104,6 +104,8 @@ export const GradeShader = {
     spellCenter: { value: new THREE.Vector2(0.5, 0.5) },
     spellRadius: { value: new THREE.Vector2(0.1, 0.18) },
     snesFilter: { value: 1.0 },
+    tiltShift: { value: 1.0 },
+    texelSize: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -116,7 +118,8 @@ export const GradeShader = {
     uniform vec3 shadowTint, highTint, lift, skyTop, skyMid, skyLow, skyFloor, hazeColor;
     uniform vec2 sunScreen, depthCueRange;
     uniform float spellAmt, spellFlash; uniform vec3 spellTint; uniform vec2 spellCenter, spellRadius;
-    uniform float snesFilter;
+    uniform float snesFilter, tiltShift;
+    uniform vec2 texelSize;
     varying vec2 vUv;
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
@@ -194,6 +197,18 @@ export const GradeShader = {
 
     void main() {
       vec3 col = texture2D(tDiffuse, vUv).rgb * exposure;
+      if (tiltShift > 0.0) {
+        float blurBand = smoothstep(0.26, 0.0, vUv.y) + smoothstep(0.72, 1.0, vUv.y);
+        float rad = blurBand * tiltShift * 2.2;
+        if (rad > 0.15) {
+          vec2 off = texelSize * rad;
+          vec3 b = texture2D(tDiffuse, vUv + vec2(off.x, off.y)).rgb
+                 + texture2D(tDiffuse, vUv + vec2(-off.x, off.y)).rgb
+                 + texture2D(tDiffuse, vUv + vec2(off.x, -off.y)).rgb
+                 + texture2D(tDiffuse, vUv + vec2(-off.x, -off.y)).rgb;
+          col = mix(col, (col + b * exposure) * 0.2, clamp(blurBand * tiltShift * 0.85, 0.0, 0.85));
+        }
+      }
       float depth = texture2D(tDepth, vUv).x;
       float isVoid = step(0.99999, depth);
       float diorama = 1.0 - isVoid;
@@ -303,6 +318,22 @@ export const GradeShader = {
         col = mix(col, grey * spellTint * 0.30, k);
         col += spellTint * spellFlash * (0.10 + 0.22 * keep) * (1.0 - fxKeep * 0.5);
       }
+      // Subtle golden atmospheric dust motes drifting over the diorama (HD-2D atmosphere)
+      if (diorama > 0.5) {
+        vec2 px = gl_FragCoord.xy;
+        float cellS = 68.0;
+        vec2 q = vec2(px.x - time * 8.0, px.y - time * 5.0);
+        vec2 cell = floor(q / cellS);
+        float r = hash(cell + 41.3);
+        if (r < 0.22) {
+          vec2 c0 = (vec2(hash(cell + 1.7), hash(cell + 9.2)) * 0.65 + 0.175) * cellS;
+          c0 += vec2(sin(time * 0.9 + r * 30.0), cos(time * 0.7 + r * 20.0)) * 6.0;
+          float d = length(fract(q / cellS) * cellS - c0);
+          float m = (1.0 - smoothstep(0.4, 1.9, d)) * (0.45 + 0.55 * sin(time * 1.8 + r * 50.0));
+          col += vec3(0.22, 0.18, 0.10) * max(m, 0.0) * 0.55;
+        }
+      }
+
       // vignette, on everything, gentle and elliptical
       vec2 p = (vUv - 0.5) * vec2(aspect, 1.0); float r = length(p) / 0.95;
       col *= 1.0 - vignette * mix(1.0, 0.60, look) * smoothstep(0.28, 1.30, r);

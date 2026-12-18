@@ -4,7 +4,7 @@
 // (green up / red down against what they wear now). Enter opens a quantity window; the chest is the save's shared
 // inventory, and gear is put on in Formation -> Equip. Esc steps back; Esc on the counter leaves for the map.
 import { nodeImg } from '../regions.js';
-import { h, esc, win, menu, sfx, pushKeys, portraitEl, setScene } from '../kit.js';
+import { h, esc, win, menu, sfx, pushKeys, portraitEl, setScene, dialog } from '../kit.js';
 import { loadSave, writeSave } from '../save.js';
 import { TOWNS, TOWN_BY_ID, MAP_IMG } from '../data.js';
 import { shopStock, shopNext, townOpen, newWares, markWaresSeen, waresSeen } from '../campaign.js';
@@ -24,6 +24,10 @@ export async function show(el, arg, { go }) {
   // R16 shop nudge: what is new on the shelf since the last visit is tagged in the list; the visit clears the map badge
   const visited = !!waresSeen(sv, town); const fresh = new Set(visited ? newWares(sv, town) : []); markWaresSeen(sv, town);
   sv.at = town.id; writeSave(sv, { backup: false });
+  if (!sv.seen?.shopTip) {
+    sv.seen = { ...(sv.seen || {}), shopTip: 1 }; writeSave(sv, { backup: false });
+    await dialog("Loja da Cidade", "O painel à direita mostra automaticamente quem pode usar cada equipamento e se os atributos sobem (verde) ou descem (vermelho). Itens comprados ficam no baú e são equipados em Formação → Equipar.", [{ id: 'ok', label: "Entendi" }]);
+  }
   const shop = town.shop;
   el.innerHTML = `<div class="sh-bg" style="background-image:url(${nodeImg(town)});background-position:${(town.x / MAP_IMG.w) * 100}% ${(town.y / MAP_IMG.h) * 100}%"></div><div class="sh-shade"></div>
     <div class="k-hint sh-hint"></div>`;

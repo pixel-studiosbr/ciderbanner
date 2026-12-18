@@ -99,7 +99,15 @@ if (battle.engine.teamTurns && camera.tacticalStable) {
   const toggle=document.createElement('button');toggle.type='button';toggle.className='hud-camera-toggle';toggle.textContent='Câmera ▾';toggle.setAttribute('aria-expanded','false');
   const controls=document.createElement('div');controls.className='hud-camera-panel';controls.hidden=true;
   toggle.addEventListener('click',()=>{controls.hidden=!controls.hidden;toggle.setAttribute('aria-expanded',String(!controls.hidden));toggle.textContent=controls.hidden?'Câmera ▾':'Câmera ▴';});bar.append(toggle,controls);
-  for(const [label,title,fn] of [['⌖','Focar unidade',()=>{const u=battle.active;if(u)camera.lookAt(battle.worldPos(u.x,u.z,.5));}],['▣','Visão geral',()=>{camera.setZoom(1);camera.lookAt(camera.fitCenter());}],['↶','Girar esquerda',()=>camera.rotate(2)],['↷','Girar direita',()=>camera.rotate(-2)]]){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.title=title;btn.setAttribute('aria-label',title);btn.addEventListener('click',()=>{if(!window.__CAMPAIGN__?.paused&&!window.__CAMPAIGN__?.staging)fn();});controls.append(btn);}
+  for(const [label,title,fn] of [
+    ['⌖','Focar unidade',()=>{const u=battle.active;if(u)camera.lookAt(battle.worldPos(u.x,u.z,.5));}],
+    ['▣','Visão geral',()=>{camera.setZoom(1);camera.lookAt(camera.fitCenter());}],
+    ['↶','Girar esquerda (Q)',()=>camera.rotate(2)],
+    ['↷','Girar direita (E)',()=>camera.rotate(-2)],
+    ['⚠','Mapa de ameaças (V)',()=>player.toggleHeat?.()],
+    ['⏩','Velocidade da batalha (F)',()=>{const sp=[1,1.5,2,4];battle.speed=sp.find(v=>v>(battle.speed||1))||sp[0];ui.setSpeed?.(battle.speed);ui.announce?.(`Velocidade da batalha ×${battle.speed}`);}],
+    ['↺','Retroceder turno (R)',()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'r',bubbles:true}))],
+  ]){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.title=title;btn.setAttribute('aria-label',title);btn.addEventListener('click',()=>{if(!window.__CAMPAIGN__?.paused&&!window.__CAMPAIGN__?.staging)fn();});controls.append(btn);}
   document.body.append(bar);
   camera.addTicker(()=>{bar.hidden=!!(window.__CAMPAIGN__?.staging || window.__CAMPAIGN__?.paused || ui.statusOpen || ui.keysOpen || document.querySelector('.k-overlay,.pixel-dialog[open]'));});
 }

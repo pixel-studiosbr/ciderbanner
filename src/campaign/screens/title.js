@@ -3,7 +3,7 @@ import { played } from '../../pixel/service.js';
 // Title screen: painted dusk backdrop with a slow push-in and rising embers, the logo, and New Game / Continue / Options.
 import titleImg from '../assets/title.jpg';
 import { h, win, menu, dialog, sfx, setScene, esc } from '../kit.js';
-import { loadSave, eraseSave } from '../save.js';
+import { loadSave, eraseSave, SAVE_SLOTS, activeSlot, setActiveSlot, slotSummary, exportSaveJSON, importSaveJSON } from '../save.js';
 import { newGame } from '../campaign.js';
 import { BATTLES, CHAPTER } from '../data.js';
 import { openOptions } from '../options.js';
@@ -21,19 +21,64 @@ export async function show(el, _arg, { go }) {
   const w = win(null, 't-menu'); el.appendChild(w);
   let m = null;
   const build = () => {
-    m?.destroy(); const save = loadSave();
+    m?.destroy(); const slot = activeSlot(); const save = loadSave(slot);
     const done = save ? BATTLES.filter((b) => b.kind === 'story' && save.cleared[b.id]).length : 0;
     const story = BATTLES.filter((b) => b.kind === 'story').length;
     m = menu(w.querySelector('.k-body'), [
-      { id: 'continue', label: "Continuar", enabled: !!save, right: save ? `${done}/${story}` : '' },
+      { id: 'continue', label: "Continuar", enabled: !!save, right: save ? `Slot ${slot} · ${done}/${story}` : `Slot ${slot}` },
       { id: 'new', label: "Novo Jogo" },
+      { id: 'slots', label: "Slots e Backup", right: `Slot ${slot}` },
       { id: 'options', label: "Opções" },
       { id: 'pixel-id', label: "Pixel ID" },
       { id: 'pixel-medals', label: "Pixel Medals" },
     ], { sel: save ? 0 : 1, onPick: pick });
   };
+  const manageSlots = async () => {
+    for (;;) {
+      const cur = activeSlot();
+      const rows = Array.from({ length: SAVE_SLOTS }, (_, i) => {
+        const s = slotSummary(i + 1);
+        const info = s.exists ? `Cap. ${s.chapter} · ${s.clearedCount} batalhas · ${s.florins} fl` : 'Vazio';
+        return { id: `s${i + 1}`, label: `${i + 1 === cur ? '▶ ' : ''}Slot ${i + 1}`, right: info };
+      });
+      rows.push({ id: 'export', label: `Exportar Slot ${cur} (JSON)`, enabled: !!loadSave(cur) });
+      rows.push({ id: 'import', label: `Importar JSON no Slot ${cur}` });
+      rows.push({ id: 'erase', label: `Apagar Slot ${cur}`, enabled: !!loadSave(cur) });
+      rows.push({ id: 'back', label: 'Voltar' });
+      const ans = await dialog(`Slots e Backup (Ativo: Slot ${cur})`, 'Escolha um slot de campanha ou faça backup em arquivo JSON.', rows, { sel: cur - 1 });
+      if (!ans || ans === 'back') return;
+      if (ans.startsWith('s')) { setActiveSlot(+ans.slice(1)); continue; }
+      if (ans === 'export') {
+        const json = exportSaveJSON(cur);
+        if (json) {
+          const blob = new Blob([json], { type: 'application/json' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `cinderbanner-slot${cur}.json`;
+          a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          await dialog('Exportar Save', `Backup do Slot ${cur} baixado com sucesso.`, [{ id: 'ok', label: 'OK' }]);
+        }
+        continue;
+      }
+      if (ans === 'import') {
+        const text = await new Promise((resolve) => {
+          const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+          inp.onchange = () => { const f = inp.files?.[0]; if (!f) return resolve(null); const r = new FileReader(); r.onload = () => resolve(String(r.result || '')); r.onerror = () => resolve(null); r.readAsText(f); };
+          inp.click();
+        });
+        if (text) {
+          const res = importSaveJSON(text, cur);
+          await dialog('Importar Save', res.ok ? `Save importado para o Slot ${cur}!` : res.error, [{ id: 'ok', label: 'OK' }]);
+        }
+        continue;
+      }
+      if (ans === 'erase') {
+        const ok = await dialog(`Apagar Slot ${cur}`, `Apagar permanentemente o progresso do Slot ${cur}?`, [{ id: 'yes', label: 'Apagar' }, { id: 'no', label: 'Cancelar' }], { sel: 1 });
+        if (ok === 'yes') eraseSave(cur);
+      }
+    }
+  };
   const pick = async (it) => {
     if (it.id === 'continue') { played(); m.release(); return go('map'); }
+    if (it.id === 'slots') { m.release(); await manageSlots(); return build(); }
     if (it.id === 'new') {
       if (loadSave()) {
         m.release();

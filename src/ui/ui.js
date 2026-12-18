@@ -381,7 +381,7 @@ export class UI {
       try {
         const i = abilityInfo(u, it.id);
         const bits = [i.mp ? `${i.mp} Mp` : null, `Alcance ${i.range}`, i.area ? `Área ${i.area}${i.shape ? ' ' + i.shape : ''}` : null, i.ct ? `Carga ${i.ct}` : null].filter(Boolean).join(', ');
-        const desc = String(i.desc || '').replace(/\bSP (\d+)/g, "poder $1").replace(/\bWP\b/g, "poder da arma").replace(/\bCT\b/g, 'charge');
+        const desc = String(i.desc || '').replace(/\bSP (\d+)/g, "poder $1").replace(/\bWP\b/g, "poder da arma").replace(/\bCT\b/g, 'carga');
         return `${i.name} (${bits}). ${desc.charAt(0).toUpperCase()}${desc.slice(1)}${!i.usable && i.why ? ` [${i.why}]` : ''}`.trim();
       } catch (e) { /* unknown id: fall through */ }
     }

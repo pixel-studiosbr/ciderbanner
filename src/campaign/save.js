@@ -11,9 +11,26 @@ import { swearHero, HERO_JOBS } from '../game/progression.js';
 import { START_ROSTER, CHAPTERS, setChapter } from './data.js';
 import { ABILITIES } from '../game/data.js';
 export const SAVE_VERSION = 2;
+export const SAVE_SLOTS = 3;
+const SLOT_KEY = 'cinderbanner.activeSlot';
 const KEY = 'cinderbanner.save.v1', BAK = 'cinderbanner.save.v1.bak', BAD = 'cinderbanner.save.corrupt';
 
 function store() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } }
+function slotKeys(slot = activeSlot()) {
+  const n = Math.max(1, Math.min(SAVE_SLOTS, Math.floor(+slot || 1)));
+  if (n === 1) return { key: KEY, bak: BAK, bad: BAD };
+  return { key: `cinderbanner.save.slot${n}`, bak: `cinderbanner.save.slot${n}.bak`, bad: `cinderbanner.save.slot${n}.corrupt` };
+}
+export function activeSlot() {
+  const s = store(); if (!s) return 1;
+  const n = Math.floor(+s.getItem(SLOT_KEY) || 1);
+  return n >= 1 && n <= SAVE_SLOTS ? n : 1;
+}
+export function setActiveSlot(slot) {
+  const n = Math.max(1, Math.min(SAVE_SLOTS, Math.floor(+slot || 1)));
+  const s = store(); try { s?.setItem(SLOT_KEY, String(n)); } catch { /* ignore */ }
+  return n;
+}
 function readJSON(key) { const s = store(); if (!s) return null; try { const t = s.getItem(key); return t ? JSON.parse(t) : null; } catch { return undefined; } }
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -63,28 +80,51 @@ export function validate(sv) {
   };
 }
 
-export function loadSave() {
-  const main = readJSON(KEY);
+export function loadSave(slot = activeSlot()) {
+  const { key, bak, bad } = slotKeys(slot);
+  const main = readJSON(key);
   if (main == null) return null;                              // no save at all (or no storage)
   const ok = main === undefined ? null : validate(main);
   if (ok) return ok;
-  const s = store(); try { s?.setItem(BAD, s.getItem(KEY) || ''); } catch { /* full storage: nothing to keep */ }
+  const s = store(); try { s?.setItem(bad, s.getItem(key) || ''); } catch { /* full storage: nothing to keep */ }
   console.warn('campaign: save failed validation; trying backup');
-  const bak = readJSON(BAK); const okb = bak ? validate(bak) : null;
-  if (okb) { writeSave(okb, { backup: false }); return okb; }
+  const bakData = readJSON(bak); const okb = bakData ? validate(bakData) : null;
+  if (okb) { writeSave(okb, { backup: false, slot }); return okb; }
   return null;
 }
-export function hasSave() { return !!loadSave(); }
+export function hasSave(slot = activeSlot()) { return !!loadSave(slot); }
 
-export function writeSave(sv, { backup = true } = {}) {
+export function writeSave(sv, { backup = true, slot = activeSlot() } = {}) {
   const s = store(); if (!s) return false;
+  const { key, bak } = slotKeys(slot);
   sv.updated = Date.now();
   try {
-    if (backup) { const prev = s.getItem(KEY); if (prev) s.setItem(BAK, prev); }
-    s.setItem(KEY, JSON.stringify(sv)); observeSave(sv); return true;
+    if (backup) { const prev = s.getItem(key); if (prev) s.setItem(bak, prev); }
+    s.setItem(key, JSON.stringify(sv)); observeSave(sv); return true;
   } catch (e) { console.warn('campaign: save failed', e); return false; }
 }
-export function eraseSave() { const s = store(); try { s?.removeItem(KEY); s?.removeItem(BAK); } catch { /* ignore */ } }
+export function eraseSave(slot = activeSlot()) {
+  const s = store(); const { key, bak } = slotKeys(slot);
+  try { s?.removeItem(key); s?.removeItem(bak); } catch { /* ignore */ }
+}
+export function slotSummary(slot) {
+  const sv = loadSave(slot);
+  if (!sv) return { slot, exists: false };
+  const clearedCount = Object.values(sv.cleared || {}).filter(Boolean).length;
+  return { slot, exists: true, chapter: sv.chapter || 1, florins: sv.florins || 0, clearedCount, updated: sv.updated || 0, playMs: sv.playMs || 0 };
+}
+export function exportSaveJSON(slot = activeSlot()) {
+  const sv = loadSave(slot);
+  return sv ? JSON.stringify(sv, null, 2) : null;
+}
+export function importSaveJSON(jsonText, slot = activeSlot()) {
+  let parsed;
+  try { parsed = JSON.parse(jsonText); } catch { return { ok: false, error: 'Arquivo JSON inválido.' }; }
+  const valid = validate(parsed);
+  if (!valid) return { ok: false, error: 'Save incompatível ou corrompido.' };
+  const ok = writeSave(valid, { backup: true, slot });
+  return ok ? { ok: true, save: valid } : { ok: false, error: 'Não foi possível gravar no armazenamento local.' };
+}
 
 // ---- options (independent of the save: New Game keeps them) ----
 // The record, its defaults and its repair live in src/ui/prefs.js (pure; the battle HUD, camera and VFX read it too).

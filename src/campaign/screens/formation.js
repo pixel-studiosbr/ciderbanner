@@ -24,6 +24,10 @@ export async function show(el, arg, { go }) {
   // (any cleared node: a Chapter II save, an imported or older save that never set the flag) is marked as taught here,
   // so the plate never covers the field again.
   if (!sv.seen?.tutorial && Object.values(sv.cleared || {}).some(Boolean)) { sv.seen = { ...(sv.seen || {}), tutorial: 1 }; writeSave(sv, { backup: false }); }
+  if (!sv.seen?.formationTip) {
+    sv.seen = { ...(sv.seen || {}), formationTip: 1 }; writeSave(sv, { backup: false });
+    await dialog("Formação da Companhia", "Use ← / → para mobilizar até 5 aliados. Pressione Enter em um soldado para trocar de classe, aprender habilidades com JP ou equipar armas e armaduras.", [{ id: 'ok', label: "Entendi" }]);
+  }
   el.innerHTML = `<div class="fm-bg"></div>
     <div class="k-hint fm-hint"></div>`;
   // PLAYTEST r9: the key line follows the focus. It used to say "Enter Commands / Esc Back" in every mode, never

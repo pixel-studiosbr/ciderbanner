@@ -25,7 +25,7 @@ export const DIFFICULTIES = [
 ];
 export const difficulty = (id = prefs().difficulty) => DIFFICULTIES.find((d) => d.id === id) || DIFFICULTIES[1];
 // REWIND (battle.js): how many of the newest player turns the Rewind window offers. Story difficulty is always unlimited.
-export const REWINDS = [{ id: 'off', label: "Desligado", n: 0 }, { id: '5', label: '5 turns', n: 5 }, { id: '10', label: '10 turns', n: 10 }, { id: '20', label: '20 turns', n: 20 }, { id: 'unlimited', label: "Ilimitado", n: Infinity }];
+export const REWINDS = [{ id: 'off', label: "Desligado", n: 0 }, { id: '5', label: '5 turnos', n: 5 }, { id: '10', label: '10 turnos', n: 10 }, { id: '20', label: '20 turnos', n: 20 }, { id: 'unlimited', label: "Ilimitado", n: Infinity }];
 export const rewindLimit = (o = prefs()) => (o.difficulty === 'story' ? Infinity : (REWINDS.find((r) => r.id === o.rewind) || REWINDS[2]).n);
 export const FLASHES = [{ id: 'full', label: "Completo", k: 1 }, { id: 'reduced', label: "Reduzido", k: 0.4 }, { id: 'minimal', label: "Mínimo", k: 0.1 }];
 
@@ -107,8 +107,8 @@ export const tokenLabel = (t) => LABELS[t] || t;
 
 // ---------------------------------------------------------------- storage
 const DEFAULTS = { v: 2, music: 8, sfx: 8, speed: 'fast', text: 'fast', fluid: true, endPrompt: false, confirm: false, wrap: true, autoRotate: true, cinematicCamera: false, quickBoard: true, autoFacing: true,
-  uiScale: 'auto', textSize: 'normal', shake: 100, flash: 'full', palette: 'default', snesFilter: true, difficulty: 'story', rewind: '10', keys: {} };
-export const SECTIONS = { audio: ['music', 'sfx'], gameplay: ['fluid', 'speed', 'text', 'endPrompt', 'confirm', 'wrap', 'cinematicCamera', 'autoRotate', 'quickBoard', 'autoFacing', 'rewind'], display: ['uiScale', 'textSize', 'shake', 'flash', 'palette', 'snesFilter'], controls: ['keys'] };
+  uiScale: 'auto', textSize: 'normal', shake: 100, flash: 'full', palette: 'default', snesFilter: true, tiltShift: true, difficulty: 'story', rewind: '10', keys: {} };
+export const SECTIONS = { audio: ['music', 'sfx'], gameplay: ['fluid', 'speed', 'text', 'endPrompt', 'confirm', 'wrap', 'cinematicCamera', 'autoRotate', 'quickBoard', 'autoFacing', 'rewind'], display: ['uiScale', 'textSize', 'shake', 'flash', 'palette', 'snesFilter', 'tiltShift'], controls: ['keys'] };
 export const defaults = () => JSON.parse(JSON.stringify(DEFAULTS));
 
 function store() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } }
@@ -126,6 +126,7 @@ export function sanitize(o) {
   out.shake = int(src.shake ?? 100, 0, 100, 100); out.shake -= out.shake % 10;
   out.flash = oneOf(FLASHES, src.flash, 'full'); out.palette = PALETTES[src.palette] ? src.palette : 'default';
   if (typeof src.snesFilter === 'boolean') out.snesFilter = src.snesFilter;
+  if (typeof src.tiltShift === 'boolean') out.tiltShift = src.tiltShift;
   if (isObj(src.keys)) for (const [id, list] of Object.entries(src.keys)) {
     if (!ACTION[id] || !Array.isArray(list)) continue;
     const l = list.slice(0, SLOTS).map((t) => (typeof t === 'string' && t && !RESERVED.has(t) ? t : null));

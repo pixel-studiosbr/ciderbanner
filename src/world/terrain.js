@@ -588,29 +588,29 @@ export function buildTerrain(map, { landscape = null } = {}) {
         col = mix(col, crestC, crest * (0.26 + 0.30 * vD));
 
         // sparse hard specular glints riding the crest lines
-        float glint = smoothstep(0.9930, 1.0, w1) * smoothstep(0.62, 0.95, r2.r)
-                    + smoothstep(0.9960, 1.0, w2) * smoothstep(0.68, 0.97, r2.b);
-        col += vec3(0.78, 0.94, 1.0) * uLight * glint * 0.30;   // rank 2(c): was 1.25 -> cracked-glass scratches
+        float glint = smoothstep(0.9890, 1.0, w1) * smoothstep(0.58, 0.95, r2.r)
+                    + smoothstep(0.9930, 1.0, w2) * smoothstep(0.64, 0.97, r2.b);
+        col += vec3(0.84, 0.96, 1.0) * uLight * glint * 0.52;
 
         // caustics: tight bright veins, only where the bed is close enough to catch them
         float ca = texture2D(uCaustic, p * 0.66 + vec2( 0.011, 0.008) * uTime).r
                  * texture2D(uCaustic, p * 0.91 + vec2(-0.009, 0.013) * uTime).r;
-        float caw = pow(ca, 1.6) * (1.0 - smoothstep(0.04, 0.30, vD));
-        col += crestC * caw * 0.07;                             // rank 2(c): was 0.22
+        float caw = pow(ca, 1.5) * (1.0 - smoothstep(0.04, 0.34, vD));
+        col += crestC * caw * 0.15;
 
         // waterline: a noisy contour, so the square tile edge never shows
         float wob  = (r3.g - 0.5) * 0.34 + (r1.r - 0.5) * 0.10;
         float edge = smoothstep(-0.02, 0.13, vD + wob);
-        float foam = (1.0 - smoothstep(0.0, 0.13, vD + wob)) * edge;
-        col = mix(col, foamC, foam * 0.80);
+        float foam = (1.0 - smoothstep(0.0, 0.14, vD + wob)) * edge;
+        col = mix(col, foamC, foam * 0.92);
 
         float alpha = mix(0.24, 0.93, smoothstep(0.0, 0.60, vD));
         alpha = max(alpha, caw * 0.30 + crest * 0.35 + glint);
         alpha = mix(0.30, alpha, edge);                         // rank 2(e)/regression 4: alpha FLOOR, not a fade to zero
         alpha = max(alpha, foam * 0.9 * edge);
-        col = min(col, vec3(0.62));                             // rank 2(d): hard ceiling, no blow-past-1.0
+        col = min(col, vec3(0.68));                             // rank 2(d): hard ceiling, no blow-past-1.0
         vec2 fromBoard=max(abs(p-uLandscapeRect.xy)-uLandscapeRect.zw,vec2(0.0));
-        float mist=smoothstep(2.0,max(3.0,uLandscapePad),length(fromBoard))*uLandscapeOn*.72;
+        float mist=smoothstep(1.2,max(2.5,uLandscapePad*0.85),length(fromBoard))*uLandscapeOn*.92;
         col=mix(col,uLandscapeMist,mist);
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
         #include <tonemapping_fragment>

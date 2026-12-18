@@ -139,16 +139,15 @@ function attach(ctx, g) {
   battle.on('turnStart', async (e) => {
     const u = e?.unit || battle.active; if (manual && u?.team !== 'A') closeManual();
     if (taught || ended || u?.team !== 'A') return; taught = true;
-    if (prefs().fluid) { const cur = loadSave(); if (cur) { cur.seen = { ...(cur.seen || {}), tutorial: 1 }; writeSave(cur, { backup: false }); } return; }
     for (let i = 0; i < 200 && !(g.ui.menuItems && battle.active?.team === 'A'); i++) await sleep(50);
     if (ended) return;
     const k = (x) => `<kbd>${x}</kbd>`;
     manual = win("Manual de campo", 'k-manual', `<div class="k-man">
       <div><b>Objetivo</b><span>${goal.win.replace(/[.!]$/, "")}.${goal.lose !== "Todos os aliados caem" ? " Derrota se " + goal.lose + '.' : ''}</span></div>
-      <div><b>Turno</b><span>Mova e aja em qualquer ordem, depois encare o inimigo.</span></div>
-      <div><b>Casas</b><span><i class="k-sw mv"></i>mover <i class="k-sw tg"></i>atacar &middot; o cartão escuro mostra a previsão de cada golpe.</span></div>
-      <div><b>Vantagem</b><span>Ataque pelos lados ou por trás; golpeie de terreno elevado.</span></div>
-      <div><b>Inimigos</b><span>Aponte para um: <i class="k-sw" style="background:#c8485c"></i>pode se mover, <i class="k-sw" style="background:#e8904a"></i>também pode atacar.</span></div>
+      <div><b>Turno e CT</b><span>Mova e aja pelo tabuleiro ou menu. Habilidades com CT carregam antes de disparar.</span></div>
+      <div><b>Casas</b><span><i class="k-sw mv"></i>mover <i class="k-sw tg"></i>atacar &middot; o cartão mostra dano, acerto e risco de contra-ataque.</span></div>
+      <div><b>Vantagem</b><span>Ataque pelos lados ou por trás (+acerto/dano) e de terreno elevado.</span></div>
+      <div><b>Tática</b><span>${k('V')} alterna o mapa de ameaças inimigas; ${k('R')} retrocede turnos se algo der errado.</span></div>
       <div class="keys">${k('Q')}${k('E')}Girar ${k('I')}Estado ${k('F')}Velocidade ${k('H')}Teclas</div></div>`);
     document.body.appendChild(manual); manual.addEventListener('click', (ev) => { ev.stopPropagation(); sfx('cancel'); closeManual(); });
     // It must never sit on top of another window: any window-opening key (Status / Keys / pause) folds it away.

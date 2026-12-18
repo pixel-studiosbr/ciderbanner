@@ -39,6 +39,7 @@ function rowsFor(page) {
     { id: 'flash', label: "Intensidade dos flashes", kind: 'choice', list: P.FLASHES, desc: "Flashes da tela, luz de magias e flashes de golpe nas unidades. Reduzido/Mínimo para sensibilidade à luz." },
     { id: 'palette', label: "Cores das equipes", kind: 'choice', list: Object.entries(P.PALETTES).map(([id, p]) => ({ id, label: p.label })), desc: null },
     { id: 'snesFilter', label: "Filtro de cores SNES", kind: 'toggle', list: onOff, desc: "Aplica paleta de 15 bits (32.768 cores), dither ordenado 4x4 e tons quentes clássicos de Super Nintendo." },
+    { id: 'tiltShift', label: "Efeito maquete (Tilt-Shift)", kind: 'toggle', list: onOff, desc: "Desfoque sutil no topo e na base da tela para destacar o diorama central como uma maquete HD-2D." },
     { kind: 'reset', label: "Restaurar tela padrão", page },
   ];
   const out = [];
