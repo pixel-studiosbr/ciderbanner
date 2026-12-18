@@ -130,6 +130,16 @@ const FRAG_SAMPLE = /* glsl */`
   vec2 ddx = dFdx(fuv), ddy = dFdy(fuv);
   uvAA = clamp(uvAA, lo, hi);
   vec4 sampledDiffuseColor = textureGrad(map, uvAA, ddx, ddy);
+  if (sampledDiffuseColor.a >= 0.5) {
+    vec2 tx = 1.0 / uTexSize;
+    vec4 sN = textureGrad(map, clamp(uvAA + vec2(0.0, tx.y), lo, hi), ddx, ddy);
+    vec4 sS = textureGrad(map, clamp(uvAA - vec2(0.0, tx.y), lo, hi), ddx, ddy);
+    vec4 sE = textureGrad(map, clamp(uvAA + vec2(tx.x, 0.0), lo, hi), ddx, ddy);
+    vec4 sW = textureGrad(map, clamp(uvAA - vec2(tx.x, 0.0), lo, hi), ddx, ddy);
+    float interior = step(0.5, min(min(sN.a, sS.a), min(sE.a, sW.a)));
+    vec3 avg4 = (sN.rgb + sS.rgb + sE.rgb + sW.rgb) * 0.25;
+    sampledDiffuseColor.rgb = clamp(sampledDiffuseColor.rgb + (sampledDiffuseColor.rgb - avg4) * (0.48 * interior), vec3(0.0), vec3(1.0));
+  }
   float tppT = max(dudv.x, dudv.y);           // TRUE atlas texels per screen pixel (radii / texel floors)
   // R7: atlases are packed at 96 ppu (was 46). Every zoom GATE below (rim fade, interior band, lift ramp) was
   // measured at 46 ppu, so the gates read the legacy-equivalent density; the sampling RADII use the true one.
@@ -219,6 +229,12 @@ const FRAG_SAMPLE = /* glsl */`
     vec3 sat = mix(vec3(dot(c, LUMA)), c, mix(1.0, uLift.y, ramp));
     float mx = max(max(sat.r, sat.g), sat.b);
     if (mx > 1.0) { float lm = dot(sat, LUMA); sat = mix(vec3(lm), sat, clamp((1.0 - lm) / max(mx - lm, 1e-4), 0.0, 1.0)); }
+    // Deepen internal cloth/armor shadow folds to counteract scene exposure without touching ink or highlights
+    float lS = dot(sat, LUMA);
+    sat *= mix(1.0, mix(0.84, 1.0, smoothstep(0.04, 0.48, lS)), notInk);
+    // Team cloth/armor palette shift (midtones only so bright highlights & ink stay natural)
+    float clothW = notInk * (1.0 - smoothstep(0.55, 0.92, lS));
+    sat = min(sat * mix(vec3(1.0), uTeamTint, clothW), vec3(1.0));
     diffuseColor.rgb = sat;
   }
 `;
@@ -278,7 +294,8 @@ function makeMaterial(texture, tpScale = 1) {
     // passed 78.7-91.6). Raising the floor to 0.86 was solved from the measured display-vs-scene slope of the
     // c3 table (~89 display units per scene-linear unit): mid +9..+12, close +8, wide +2..4 — with the highest
     // measured unit (melee_rot1 Aldric 114.8) still 70 under the 184 ceiling, so nothing can clip.
-    uLift: { value: new THREE.Vector4(0.94, 1.12, 0.82, 0.75) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
+    uLift: { value: new THREE.Vector4(0.90, 1.10, 0.96, 0.65) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
+    uTeamTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
     uGroundBias: { value: 0.10 },
     uTexSize: { value: new THREE.Vector2(...(texture.userData.size || [texture.image.width, texture.image.height])) },
     uTpScale: { value: tpScale },
@@ -290,7 +307,7 @@ function makeMaterial(texture, tpScale = 1) {
       .replace('#include <common>', '#include <common>\nuniform float uGroundBias; varying float vFlatZ;')
       .replace('#include <project_vertex>', FLAT_ON ? VERT_FLATTEN : VERT_PLAIN);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vFlatZ; uniform vec4 uFrame; uniform float uFlash; uniform vec3 uTint; uniform vec3 uRim; uniform vec3 uRim2; uniform vec4 uRimW; uniform vec4 uLift; uniform vec2 uLiftT; uniform vec2 uTexSize; uniform float uTpScale;')
+      .replace('#include <common>', '#include <common>\nvarying float vFlatZ; uniform vec4 uFrame; uniform float uFlash; uniform vec3 uTint; uniform vec3 uRim; uniform vec3 uRim2; uniform vec4 uRimW; uniform vec4 uLift; uniform vec2 uLiftT; uniform vec3 uTeamTint; uniform vec2 uTexSize; uniform float uTpScale;')
       .replace('#include <map_fragment>', FRAG_SAMPLE)
       .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + (FLAT_ON ? FRAG_FLATDEPTH + '\n' : '') + ' diffuseColor.rgb = mix(diffuseColor.rgb * uTint, vec3(1.0), uFlash);');
   };
@@ -631,7 +648,10 @@ export class UnitSprite {
   setTeam(team) {
     this.team = team; const hex = TEAM_SILHOUETTE[team];
     this.ghostOn = hex !== undefined;
-    if (!this.ghostOn) { this.u.uRimW.value.set(99.0, 0.0, 0.0, 0.0); return; }
+    if (!this.ghostOn) { this.u.uRimW.value.set(99.0, 0.0, 0.0, 0.0); this.u.uTeamTint.value.set(1.0, 1.0, 1.0); return; }
+    if (team === 'A') this.u.uTeamTint.value.set(0.94, 0.99, 1.08);
+    else if (team === 'B') this.u.uTeamTint.value.set(1.10, 0.92, 0.86);
+    else this.u.uTeamTint.value.set(1.0, 1.0, 1.0);
     // R7: the dithered fill carries the team HUE (a dimmed TEAM_RIM); half its pixels are the roof, so the
     // checker reads as a tinted glass cut-out, not the old neutral-grey card.
     this.gu.uGhost.value.setHex(TEAM_RIM[team]).multiplyScalar(GHOST_FILL_K);
