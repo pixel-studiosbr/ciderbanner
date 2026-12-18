@@ -278,7 +278,7 @@ function makeMaterial(texture, tpScale = 1) {
     // passed 78.7-91.6). Raising the floor to 0.86 was solved from the measured display-vs-scene slope of the
     // c3 table (~89 display units per scene-linear unit): mid +9..+12, close +8, wide +2..4 — with the highest
     // measured unit (melee_rot1 Aldric 114.8) still 70 under the 184 ceiling, so nothing can clip.
-    uLift: { value: new THREE.Vector4(1.00, 1.20, 0.72, 0.86) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
+    uLift: { value: new THREE.Vector4(0.94, 1.12, 0.82, 0.75) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
     uGroundBias: { value: 0.10 },
     uTexSize: { value: new THREE.Vector2(...(texture.userData.size || [texture.image.width, texture.image.height])) },
     uTpScale: { value: tpScale },
@@ -520,7 +520,7 @@ function makeShadowMaterial() {
 const clamp = THREE.MathUtils.clamp;
 const easeOutC = (k) => 1 - Math.pow(1 - k, 3);
 // Global kill switch for occlusion silhouettes (?ghost=off, or a cinematic that wants the clean diorama).
-let SILHOUETTES = true;
+let SILHOUETTES = false;
 export function setSilhouettesEnabled(on) { SILHOUETTES = !!on; }
 export function silhouettesEnabled() { return SILHOUETTES; }
 // Facing: 0=+z, 1=+x, 2=-z, 3=-x (rules.facingFrom). The camera yaw decides which row is shown and whether to mirror.
