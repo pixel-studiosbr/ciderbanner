@@ -1,0 +1,59 @@
+CINDERBANNER — CENÁRIO CONTÍNUO EM TODOS OS MAPAS
+Atualização incremental sobre Crônicas da Companhia das Cinzas, HUD limpa,
+sprites originais e atualização de filtro/ataque.
+
+O QUE MUDA
+- Na batalha, as antigas placas pretas sobre casas VOID, saias pretas e base
+  preta deixam de ser desenhadas. No lugar, terreno texturizado de cenário
+  preenche os recortes da antiga maquete e continua além do tabuleiro.
+- Relevo mais baixo nas áreas não jogáveis, rochas, terra, gramado, areia,
+  neve e pedra conforme o ambiente. Rios continuam para fora do tabuleiro.
+- Cenário distante com neblina gradual, pequenas rochas e vegetação reutilizando
+  os próprios assets do jogo. Cripta e catedral recebem piso de pedra ao redor,
+  sem vegetação e sem mudar suas paredes, alturas ou construções originais.
+- Cenário simplificado em celulares/dispositivos de toque e na qualidade baixa.
+  Sem uma nova passagem de pós-processamento; o terreno de cenário usa malhas
+  simples e a vegetação extra não projeta sombras.
+- O cenário é EXCLUSIVAMENTE VISUAL. Mapa lógico, alturas jogáveis, spawns,
+  colisões, alcance, pathfinding, comando Atacar, HUD, sprites, fontes Pixel
+  e Pixel ID permanecem inalterados. As novas áreas não são selecionáveis.
+  A câmera ignora a vegetação decorativa no cálculo de enquadramento.
+- O editor continua com seu visual anterior para facilitar a edição das casas
+  vazias e dos limites reais.
+
+INSTALAÇÃO
+1. Faça uma cópia do projeto atual.
+2. Extraia o ZIP na raiz (onde estão src/, public/ e package.json).
+3. Autorize substituir os arquivos existentes; não apague pastas nem assets.
+4. Faça o build/publicação manual como de costume (npm run build).
+5. Para voltar temporariamente à apresentação antiga em uma batalha de teste,
+   adicione &landscape=classic ao endereço que já contém ?battle=1.
+   Sem esse parâmetro, é usado o novo cenário contínuo.
+
+TESTES
+- 21/21 mapas oficiais verificados, tanto na versão normal quanto compacta.
+  2.342 casas vazias preenchidas visualmente; 1.470 casas de extensão visual
+  dos rios (modo normal); 494 elementos decorativos nos mapas externos.
+- Todos os tiles originais, spawns e props mantidos; seleção de casas VOID
+  e exteriores continua impossível. Casas válidas continuam selecionáveis.
+- Gerador real de malhas exercitado com adaptador CPU dos objetos Three.js:
+  nenhuma placa preta no modo novo, vértices finitos, atributos alinhados,
+  cobertura de todas as casas visuais, sem sombras extras no cenário.
+- Em média, +41% de vértices de terreno no modo normal e +28% no compacto,
+  até 7 malhas de terreno adicionais. Não é uma medição de FPS.
+- GLSL do rio e trecho de névoa compilados em OpenGL ES 2.0, isoladamente.
+- Testes de tabuleiro, ataque e 18 técnicas da companhia passaram.
+- O jogo inteiro não pôde ser executado em navegador real nesta sessão
+  (dependências Three/Vite e Chromium indisponíveis). Teste a apresentação,
+  rotação, legibilidade da área jogável e desempenho em seu PC e celular
+  antes de publicar.
+
+COMANDOS DE TESTE OPCIONAIS
+node tools/checks/landscape.mjs
+node tools/checks/landscape-geometry.mjs
+python tools/checks/landscape-shader.py
+node tools/checks/team-board.mjs
+node tools/checks/attack-plan.mjs
+node tools/checks/company.mjs
+
+Nenhum arquivo do GitHub foi alterado.

@@ -69,7 +69,7 @@ const TOE_LIFT = { rock_side: [0.030, 0.955], earth_side: [0.030, 0.955], stone_
 // thing a battle boot does). They are uniforms now. The expressions are unchanged and exact at the neutral values:
 // mix(x, y, 0.0) * 1.0 == x and (0.0 + x * 1.0) * 1.0 == x in IEEE float, so an untrimmed key renders bit-identically
 // to its old untrimmed program, and the sand-only fill trim is a uniform branch (uTone.w) instead of a separate program.
-function paintedMaterial(key, opts = {}) {
+function paintedMaterial(key, opts = {}, landscape = null) {
   const t = tex(key).texture;
   const mat = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, emissive: 0xffffff, emissiveMap: t, ...opts });
   const base = SKIN_BASE(key);   // a skin key (R14) takes its base painting's trims
@@ -78,11 +78,17 @@ function paintedMaterial(key, opts = {}) {
   const emisTrim = EMIS_TRIM.has(key) && (dsat > 0 || gain !== 1);
   const uTone = { value: new THREE.Vector4(dsat, gain, toeLo, emisTrim ? 1 : 0) }, uToeGain = { value: toeGain };
   mat.userData.tone = uTone.value;
+  const mistColor = new THREE.Color(landscape?.mist ?? 0x000000);
+  const uLandscapeRect = {value:new THREE.Vector4((landscape?.w||0)*.5,(landscape?.d||0)*.5,(landscape?.w||0)*.5,(landscape?.d||0)*.5)};
+  const uLandscapeMist = {value:new THREE.Vector4(mistColor.r,mistColor.g,mistColor.b,landscape ? (landscape.indoor ? .65 : .72) : 0)};
+  const uLandscapePad = {value:landscape?.pad || 1};
+
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTone = uTone; sh.uniforms.uToeGain = uToeGain;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFill; varying float vFill;\nattribute float aAmb; varying float vAmb;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFill = aFill;\nvAmb = aAmb;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;\nvarying float vAmb;\nuniform vec4 uTone; uniform float uToeGain;')
+    sh.uniforms.uLandscapeRect=uLandscapeRect;sh.uniforms.uLandscapeMist=uLandscapeMist;sh.uniforms.uLandscapePad=uLandscapePad;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFill; varying float vFill;\nattribute float aAmb; varying float vAmb;\nvarying vec2 vLandscapeXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFill = aFill;\nvAmb = aAmb;\nvLandscapeXZ = position.xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;\nvarying float vAmb;\nuniform vec4 uTone; uniform float uToeGain;\nvarying vec2 vLandscapeXZ;\nuniform vec4 uLandscapeRect, uLandscapeMist;\nuniform float uLandscapePad;')
       // TONE trim (uTone.xy = desaturate, gain) then the side TOE lift (uTone.z = black-point lift, uToeGain)
       .replace('#include <map_fragment>', '#include <map_fragment>\nfloat _al = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(_al), uTone.x) * uTone.y;\ndiffuseColor.rgb = (vec3(uTone.z) + diffuseColor.rgb * (1.0 - uTone.z)) * uToeGain;')
       // R4 regression 1 (molten ground plane): the fill is AMBIENT BOUNCE, not a second copy of the albedo.
@@ -98,9 +104,9 @@ function paintedMaterial(key, opts = {}) {
       // pipe at B/R 0.10-0.25 where every the genre reference measures 0.30-0.88 -- i.e. as lava. Bright terrain therefore
       // rolls toward a cool neutral (0.84, 0.97, 1.55) whose luminance is 0.987 of the original, so the top-vs-wall
       // value hierarchy is untouched to within 1.3% and only the hot end changes hue. Mid and dark paint is intact.
-      .replace('#include <opaque_fragment>', 'float _ol = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));\noutgoingLight = mix(outgoingLight, vec3(_ol) * vec3(0.82, 0.96, 1.66), smoothstep(0.16, 1.05, _ol) * 0.72);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'float _ol = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));\noutgoingLight = mix(outgoingLight, vec3(_ol) * vec3(0.82, 0.96, 1.66), smoothstep(0.16, 1.05, _ol) * 0.72);\nvec2 fromBoard = max(abs(vLandscapeXZ - uLandscapeRect.xy) - uLandscapeRect.zw, vec2(0.0));\nfloat landscapeMist = smoothstep(2.0, max(3.0,uLandscapePad), length(fromBoard)) * uLandscapeMist.a;\noutgoingLight = mix(outgoingLight, uLandscapeMist.rgb, landscapeMist);\n#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey = () => 'painted-v2';
+  mat.customProgramCacheKey = () => 'painted-v3-landscape';
   return mat;
 }
 
@@ -206,14 +212,24 @@ SKINS.crypt = { keys: skinKeys('crypt'), water: { shallow: 0x587060, mid: 0x2c42
 SKINS.cathedral = { keys: skinKeys('nave'), water: { shallow: 0x5a7a8a, mid: 0x2e4c60, deep: 0x16283a, crest: 0x9ab8c8, foam: 0xc8dce4 } };
 const SKIN_BASE = skinBase;
 
-export function buildTerrain(map) {
+export function buildTerrain(map, { landscape = null } = {}) {
+  // Only the renderer sees the extended view. The original MAP never changes.
+  if (landscape) map = landscape;
+  const x0 = landscape?.x0 ?? 0, z0 = landscape?.z0 ?? 0;
+  const x1 = landscape?.x1 ?? map.w, z1 = landscape?.z1 ?? map.d;
+  const width = x1-x0, depth = z1-z0;
   const group = new THREE.Group(); group.name = 'terrain';
   const batches = new Map();
   const skin = SKINS[map.mood] || null, skinKeys = skin ? skin.keys : null;
-  const B = !skin ? (key) => { if (!batches.has(key)) batches.set(key, new Batch()); return batches.get(key); }
-    : (key) => { key = skinKeys[key] || key; if (!batches.has(key)) batches.set(key, new Batch()); return batches.get(key); };
+  const B = (key, scenic = false) => {
+    key = skinKeys?.[key] || key;
+    const id = scenic ? key + ':scenery' : key;
+    if (!batches.has(id)) batches.set(id, new Batch());
+    return batches.get(id);
+  };
   let cutH = Infinity; for (const row of map.tiles) for (const t of row) if (!t.water && !t.void) cutH = Math.min(cutH, t.h);
   if (!isFinite(cutH)) cutH = 0;
+  if (landscape) cutH = landscape.floorH;
   // rank 12: a VOID tile is a bite out of the diorama, not a surface. Treating it as off-map here is what
   // makes the cliff face around a bite run to the black skirt in one drop -- and it is the real cause of the
   // stray dotted line: before this, every void tile got a full painted dirt top at CUT height, which the
@@ -236,8 +252,8 @@ export function buildTerrain(map) {
   // the spread that makes cliff corners readable is 0.88/0.48 = 1.83x, still far past the 1.14x of round 2.
   const faceShade = (s) => s.nx === -1 ? 0.88 : s.nx === 1 ? 0.55 : s.nz === 1 ? 0.78 : 0.48;
 
-  for (let z = 0; z < map.d; z++) for (let x = 0; x < map.w; x++) {
-    const t = map.tiles[z][x];
+  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+    const t = map.at(x,z);
     if (t.water || t.void) continue;
     const top = Y(t.h), tint = tileTint(t, x, z);
     let key = TOP_KEY[t.t] || 'd';
@@ -245,6 +261,25 @@ export function buildTerrain(map) {
     const sc = texScale(key), rot = ROTATES.has(key) ? Math.floor(hash(x, z, 7) * 4) * 2 : 0; // mirrors + 180 only: brush direction stays put
     const W = at(x - 1, z), E = at(x + 1, z), N = at(x, z - 1), S = at(x, z + 1);
     const NW = at(x - 1, z - 1), NE = at(x + 1, z - 1), SW = at(x - 1, z + 1), SE = at(x + 1, z + 1);
+    if (t.scenery) {
+      // Inactive ground is deliberately quieter than playable ground and
+      // uses a single quad per tile. Reuse the authored terrain palette.
+      const f = t.insideVoid ? .69 : .80 - .23 * Math.min(1,t.scenicDistance/(landscape.pad||1));
+      const c = mul(tint, f), base = mul(c, .90);
+      B(key,true).quad([x,top,z],[x,top,z+1],[x+1,top,z+1],[x+1,top,z],[0,1,0],
+        [[x/sc,z/sc],[x/sc,(z+1)/sc],[(x+1)/sc,(z+1)/sc],[(x+1)/sc,z/sc]],[c,c,c,c],FILL.top);
+      for (const side of SIDES) {
+        const n=at(x+side.nx,z+side.nz), bottom=n?(n.water?n.h-2:n.h):landscape.floorH;
+        if(bottom>=t.h)continue;
+        const a=side.a(x,z),b=side.b(x,z),y=Y(bottom),sk=sideKey(t,t.h-bottom),ss=texScale(sk);
+        const ua=(side.tan==='z'?a[1]:a[0])/ss,ub=(side.tan==='z'?b[1]:b[0])/ss;
+        const lc=mul(base,softFloor(faceShade(side))*.76),hc=mul(c,softFloor(faceShade(side)));
+        B(sk,true).quad([a[0],y,a[1]],[b[0],y,b[1]],[b[0],top,b[1]],[a[0],top,a[1]],side.n,
+          [[ua,y],[ub,y],[ub,top],[ua,top]],[lc,lc,hc,hc],FILL.wall,AMB.wall);
+      }
+      continue;
+    }
+
     // ---- top surface: 3x3 quads
     const V = [];
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
@@ -407,34 +442,33 @@ export function buildTerrain(map) {
           }
         }
       }
-      if (edge) { // black diorama cut below the lowest level
+      if (edge && !landscape) { // legacy editor/capture mode only
         const yc = Y(Math.min(cutH, t.h));
         B('skirt').quad([a[0], Y(-8), a[1]], [b[0], Y(-8), b[1]], [b[0], yc, b[1]], [a[0], yc, a[1]], s.n, [[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], 0);
       }
     }
   }
   // ---- water: a chamfer distance-to-bank field drives everything (bed slope, colour ramp, foam contour)
-  const SUB = 4;                       // sub-quads per water tile
+  const WATER_SUB = 4;                 // sub-quads per real water tile
   const DEEP_R = 0.95;                 // tiles from the bank at which the bed reaches full depth
   const BED_SHALLOW = 0.055, BED_DEEP = 0.52;
-  const dist = [];
-  for (let z = 0; z < map.d; z++) { const row = new Array(map.w); for (let x = 0; x < map.w; x++) row[x] = map.tiles[z][x].water ? 1e3 : 0; dist.push(row); }
-  const dRaw = (x, z) => (x < 0 || z < 0 || x >= map.w || z >= map.d) ? 1e3 : dist[z][x];
-  for (let z = 0; z < map.d; z++) for (let x = 0; x < map.w; x++)
-    dist[z][x] = Math.min(dist[z][x], dRaw(x - 1, z) + 1, dRaw(x, z - 1) + 1, dRaw(x - 1, z - 1) + 1.41, dRaw(x + 1, z - 1) + 1.41);
-  for (let z = map.d - 1; z >= 0; z--) for (let x = map.w - 1; x >= 0; x--)
-    dist[z][x] = Math.min(dist[z][x], dRaw(x + 1, z) + 1, dRaw(x, z + 1) + 1, dRaw(x + 1, z + 1) + 1.41, dRaw(x - 1, z + 1) + 1.41);
-  // off-map reads as open water, so the river keeps running past the diorama cut instead of foaming along it
-  const distAt = (px, pz) => {
-    const fx = px - 0.5, fz = pz - 0.5, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
-    const g = (x, z) => (x < 0 || z < 0 || x >= map.w || z >= map.d) ? DEEP_R + 1 : dist[z][x];
-    return lerp(lerp(g(x0, z0), g(x0 + 1, z0), tx), lerp(g(x0, z0 + 1), g(x0 + 1, z0 + 1), tx), tz);
+  const dist = Array.from({length:depth},(_,iz)=>Array.from({length:width},(_,ix)=>map.at(ix+x0,iz+z0).water?1e3:0));
+  const dRaw = (x,z)=>x<0||z<0||x>=width||z>=depth?1e3:dist[z][x];
+  for(let z=0;z<depth;z++)for(let x=0;x<width;x++)
+    dist[z][x]=Math.min(dist[z][x],dRaw(x-1,z)+1,dRaw(x,z-1)+1,dRaw(x-1,z-1)+1.41,dRaw(x+1,z-1)+1.41);
+  for(let z=depth-1;z>=0;z--)for(let x=width-1;x>=0;x--)
+    dist[z][x]=Math.min(dist[z][x],dRaw(x+1,z)+1,dRaw(x,z+1)+1,dRaw(x+1,z+1)+1.41,dRaw(x-1,z+1)+1.41);
+  const distAt = (px,pz)=>{
+    const fx=px-x0-.5,fz=pz-z0-.5,ix=Math.floor(fx),iz=Math.floor(fz),tx=fx-ix,tz=fz-iz;
+    const g=(x,z)=>x<0||z<0||x>=width||z>=depth?DEEP_R+1:dist[z][x];
+    return lerp(lerp(g(ix,iz),g(ix+1,iz),tx),lerp(g(ix,iz+1),g(ix+1,iz+1),tx),tz);
   };
   const depth01 = (px, pz) => { const u = (distAt(px, pz) - 0.5) / DEEP_R; return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u); };
 
   const water = new Batch(); const wdepth = [];
-  for (let z = 0; z < map.d; z++) for (let x = 0; x < map.w; x++) {
-    const t = map.tiles[z][x]; if (!t.water) continue;
+  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
+    const t = map.at(x,z); if (!t.water) continue;
+    const SUB = t.scenery && t.scenicDistance > 2 ? 1 : WATER_SUB;
     // rank 2(e): the surface sits 0.11 BELOW the land top, so every bordering land tile emits a real
     // bank face. the genre never lets water touch a grass top directly.
     const surf = Y(t.h) - 0.11, floor = surf - BED_DEEP - 0.03;
@@ -450,7 +484,7 @@ export function buildTerrain(map) {
     };
     for (let j = 0; j < SUB; j++) for (let i = 0; i < SUB; i++) {
       const a = bedV(i, j), b = bedV(i, j + 1), c = bedV(i + 1, j + 1), d = bedV(i + 1, j);
-      B('bed').quad(a.p, b.p, c.p, d.p, [0, 1, 0], [a.uv, b.uv, c.uv, d.uv], [a.c, b.c, c.c, d.c], FILL.bed);
+      B('bed',!!t.scenery).quad(a.p, b.p, c.p, d.p, [0, 1, 0], [a.uv, b.uv, c.uv, d.uv], [a.c, b.c, c.c, d.c], FILL.bed);
     }
     // surface: flat, but every vertex carries its shore distance so the shader can fade the waterline
     // along a noisy contour instead of the tile square
@@ -465,10 +499,28 @@ export function buildTerrain(map) {
       water.quad([a[0], floor, a[1]], [b[0], floor, b[1]], [b[0], surf, b[1]], [a[0], surf, a[1]], s.n,
         [[a[0] + a[1], floor], [b[0] + b[1], floor], [b[0] + b[1], surf], [a[0] + a[1], surf]], [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]], 0);
       wdepth.push(1, 1, 1, 1, 1, 1);
-      B('skirt').quad([a[0], Y(-8), a[1]], [b[0], Y(-8), b[1]], [b[0], floor, b[1]], [a[0], floor, a[1]], s.n, [[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], 0);
+      if(!landscape) B('skirt').quad([a[0], Y(-8), a[1]], [b[0], Y(-8), b[1]], [b[0], floor, b[1]], [a[0], floor, a[1]], s.n, [[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], 0);
+      else if(floor>Y(landscape.floorH)) {
+        const c=[.38,.40,.40],low=Y(landscape.floorH);
+        B('rock_side',true).quad([a[0],low,a[1]],[b[0],low,b[1]],[b[0],floor,b[1]],[a[0],floor,a[1]],s.n,
+          [[0,low],[1,low],[1,floor],[0,floor]],[c,c,c,c],FILL.wall,AMB.wall);
+      }
     }
   }
-  for (const [key, batch] of batches) {
+  if(landscape){
+    const key=landscape.floorType, sc=texScale(key), y=Y(landscape.floorH), far=100;
+    const c=[.52,.54,.54], f=[.36,.40,.42];
+    // A broad continuation behind the detailed apron ensures even the widest
+    // camera sees a grounded valley/floor. Four strips, no overlapping plane.
+    const rect=(ax,az,bx,bz,cols)=>B(key,true).quad([ax,y,az],[ax,y,bz],[bx,y,bz],[bx,y,az],[0,1,0],
+      [[ax/sc,az/sc],[ax/sc,bz/sc],[bx/sc,bz/sc],[bx/sc,az/sc]],cols,FILL.top);
+    rect(x0-far,z0-far,x1+far,z0,[f,c,c,f]);
+    rect(x0-far,z1,x1+far,z1+far,[c,f,f,c]);
+    rect(x0-far,z0,x0,z1,[f,f,c,c]);
+    rect(x1,z0,x1+far,z1,[c,c,f,f]);
+  }
+  for (const [id, batch] of batches) {
+    const scenic = id.endsWith(':scenery'), key = id.split(':')[0];
     let mat;
     // PERF r11: DoubleSide like the bottom cap below, so the two black materials share one program (the skirt's inner
     // faces sit under the terrain and behind the cap, never in view).
@@ -476,17 +528,19 @@ export function buildTerrain(map) {
     // fringe needs a low cut to survive as a BAND (rank 12); scatter/spill stamps do not -- at 0.22 their soft
     // warm halo texels became fully opaque and scattered orange patches across the grass (R4 regression 1).
     else if (DECAL(key)) mat = paintedMaterial(key, { alphaTest: key.startsWith('fringe') ? 0.22 : 0.42 });
-    else mat = paintedMaterial(key);
-    const m = new THREE.Mesh(batch.geometry(), mat); m.name = 'terrain_' + key;
+    else mat = paintedMaterial(key, {}, scenic ? landscape : null);
+    const m = new THREE.Mesh(batch.geometry(), mat); m.name = 'terrain_' + key + (scenic ? '_scenery' : '');
     m.receiveShadow = key !== 'skirt';
     // decals lie a few thousandths above the surface: if they cast, they shadow themselves and read as black tiles
-    m.castShadow = !(key === 'skirt' || DECAL(key));
+    m.castShadow = !scenic && !(key === 'skirt' || DECAL(key));
     if (DECAL(key)) m.renderOrder = 1;
     group.add(m);
   }
   // bottom cap so the diorama reads as a solid island in the void
-  const cap = new THREE.Mesh(new THREE.PlaneGeometry(map.w, map.d), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
-  cap.rotation.x = Math.PI / 2; cap.position.set(map.w / 2, Y(-8), map.d / 2); group.add(cap);
+  if(!landscape){
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(map.w, map.d), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
+    cap.rotation.x = Math.PI / 2; cap.position.set(map.w / 2, Y(-8), map.d / 2); group.add(cap);
+  }
   // water surface
   const wgeo = water.geometry(); wgeo.setAttribute('aDepth', new THREE.Float32BufferAttribute(wdepth, 1));
   const wmat = new THREE.ShaderMaterial({
@@ -498,10 +552,15 @@ export function buildTerrain(map) {
       // rank 2(a): key-light coupling. Without it the surface is fully unlit and holds daylight
       // values while the rest of the map sits at dusk. Fed from the rig in group.userData.update.
       uLight: { value: new THREE.Color(1, 1, 1) },
+      uLandscapeRect: {value:new THREE.Vector4(map.w*.5,map.d*.5,map.w*.5,map.d*.5)},
+      uLandscapeMist: {value:new THREE.Color(landscape?.mist??0x000000)},
+      uLandscapePad: {value:landscape?.pad||1},
+      uLandscapeOn: {value:landscape?1:0},
     },
     vertexShader: `attribute float aDepth; varying vec2 vUv; varying float vD;
       void main() { vUv = uv; vD = aDepth; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float uTime; uniform sampler2D uRipple, uCaustic; uniform vec3 uShallow, uMid, uDeep, uCrest, uFoam, uLight;
+      uniform vec4 uLandscapeRect; uniform vec3 uLandscapeMist; uniform float uLandscapePad, uLandscapeOn;
       varying vec2 vUv; varying float vD;
       void main() {
         vec2 p = vUv;                                  // world tile coordinates
@@ -550,6 +609,9 @@ export function buildTerrain(map) {
         alpha = mix(0.30, alpha, edge);                         // rank 2(e)/regression 4: alpha FLOOR, not a fade to zero
         alpha = max(alpha, foam * 0.9 * edge);
         col = min(col, vec3(0.62));                             // rank 2(d): hard ceiling, no blow-past-1.0
+        vec2 fromBoard=max(abs(p-uLandscapeRect.xy)-uLandscapeRect.zw,vec2(0.0));
+        float mist=smoothstep(2.0,max(3.0,uLandscapePad),length(fromBoard))*uLandscapeOn*.72;
+        col=mix(col,uLandscapeMist,mist);
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

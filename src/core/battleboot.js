@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { MAP } from '../world/mapdata.js';
 import { buildTacticalAssets } from '../world/tactical-assets.js';
 import { buildTerrain } from '../world/terrain.js';
+import { createLandscape } from '../world/landscape.js';
 import { buildProps, batchProps } from '../world/props.js';
 import { texturesReady } from '../world/textures.js';
 import { BattleCamera, YAW_STOPS } from '../render/camera.js';
@@ -39,7 +40,9 @@ const ui = new UI(document.getElementById('ui'), () => camera.cam, () => rendere
 const overlay = new TileOverlay(scene, MAP);
 const vfx = new VFX(scene);
 mark('setup');
-const terrain = buildTerrain(MAP); scene.add(terrain); if(MAP.originalSize) scene.add(buildTacticalAssets(MAP)); mark('terrainBuilt');
+const compactLandscape = pipeline.opts.tier === 'low' || !!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+const landscape = q.get('landscape') === 'classic' ? null : createLandscape(MAP, { compact: compactLandscape });
+const terrain = buildTerrain(MAP, { landscape }); scene.add(terrain); if(MAP.originalSize) scene.add(buildTacticalAssets(MAP)); mark('terrainBuilt');
 // PERF r11: start linking programs NOW (see pipeline.precompile): only what the first frame draws, in scene order.
 const drawn = (root) => { const out = []; root.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) out.push(o); }); return out; };
 const precompile = (root) => { if (q.get('precompile') === 'off') return; try { pipeline.precompile(drawn(root), scene, camera.cam); } catch (e) { console.warn('precompile skipped', e); } };
@@ -55,7 +58,7 @@ const names = camp ? camp.names : { A: ['Aldric', 'Seren', 'Tobin', 'Ysolde', 'O
 // of it; awaiting them at exactly the old points keeps unit ids, tiles, scene-graph order and init order identical.
 // spriteFor() is the same roster lookup rules.js resolves `spriteName` through, so the preload set can never drift
 // from what addUnit asks for — a miss would only cost a cache-cold fetch, never a wrong sheet.
-const propsP = buildProps(MAP);
+const propsP = buildProps(MAP, { landscape });
 // CLASSES[cls].sprite first: a job that borrows another class's sheet (the hero's Oathknight -> knight) resolves there.
 const atlasP = preloadAtlases([...roster.A, ...roster.B].map((c) => CLASSES[c]?.sprite || spriteFor(c)));
 // Optional modules owned by other items are wired here if present (camera cinematics, audio).

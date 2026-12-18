@@ -129,6 +129,7 @@ export async function init(ctx) {
     propGroup.updateMatrixWorld(true);
     const bb = new THREE.Box3(), wp = new THREE.Vector3();
     for (const child of propGroup.children) {
+      if(child.userData.prop?.scenicOnly)continue; // landscape must never change the tactical camera fit
       bb.makeEmpty(); bb.setFromObject(child); if (bb.isEmpty() || !isFinite(bb.max.y)) continue;
       let top = bb.max.y, x0 = bb.min.x, x1 = bb.max.x, z0 = bb.min.z, z1 = bb.max.z;
       if (child.name && child.name.startsWith('prop_')) {         // billboard: texture may not have landed yet
@@ -213,7 +214,7 @@ export async function init(ctx) {
     occ.list = [];
     // Only solid meshes: billboard props (trees/rocks/barrels) are small and see-through at the edges, and a
     // Sprite needs a raycaster camera. A house/tower/wall is what hides a unit.
-    if (g) g.traverse((o) => { if (o.isMesh && !o.isSprite && o.geometry) occ.list.push(o); });
+    if (g) g.traverse((o) => { if (o.isMesh && !o.isSprite && o.geometry && !o.parent?.userData.prop?.scenicOnly) occ.list.push(o); });
     return occ.list;
   };
   const terrainBlocks = (o, d) => {

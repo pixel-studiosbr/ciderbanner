@@ -1344,7 +1344,7 @@ function batchContactShadows(props, out) {
   }
 }
 
-export async function buildProps(map) {
+export async function buildProps(map, { landscape = null } = {}) {
   const group = new THREE.Group(); group.name = 'props';
   const man = await loadManifest();
   const counters = {};
@@ -1358,7 +1358,7 @@ export async function buildProps(map) {
   // module scope, so it is set on EVERY build -- an editor that loads a day map after a night one resets it.
   const night = activeMood(map) === 'night';
   GLASS.color.set(night ? 0x6a4a20 : 0x1c2b45); GLASS.emissive.set(night ? 0xffb050 : 0x0a1a33); GLASS.emissiveIntensity = night ? 2.4 : FILL * 0.85;
-  for (const p of map.props) {
+  for (const p of [...map.props, ...(landscape?.decor || [])]) {
     let obj = null;
     switch (p.type) {
       case 'house': obj = house(p, map); break;
@@ -1388,14 +1388,16 @@ export async function buildProps(map) {
       case 'belfry': obj = belfry(p, map); break;
       case 'cryptwall': obj = cryptwall(p, map); break;
       default: {
-        const t = map.at(Math.floor(p.x), Math.floor(p.z)); const y = (t ? t.h : 0) * HSTEP + (p.y || 0);
+        const t = (p.scenicOnly ? landscape : map).at(Math.floor(p.x), Math.floor(p.z)); const y = (t ? t.h : 0) * HSTEP + (p.y || 0);
         if (DECAL[p.type]) { obj = decalSprite(pick(DECAL[p.type], p.type), man, bc); obj.position.set(p.x, y, p.z); }
         else if (SPRITE[p.type]) { obj = billboardSprite(pick(SPRITE[p.type], p.type), man, p, bc); obj.position.set(p.x, y, p.z); }
       }
     }
-    if (obj) { if (!obj.name.startsWith('prop_') && !obj.name.startsWith('decal_')) mergeStatic(obj); obj.userData.prop = p; group.add(obj); }
+    if (obj) {
+      if (p.scenicOnly) { obj.scale.setScalar(p.scale || .75); obj.traverse(o => { if(o.isMesh)o.castShadow=false; }); }
+      if (!obj.name.startsWith('prop_') && !obj.name.startsWith('decal_')) mergeStatic(obj); obj.userData.prop = p; group.add(obj); }
   }
-  const caps = voidCaps(map); if (caps) group.add(caps);
+  if (!landscape) { const caps = voidCaps(map); if (caps) group.add(caps); }
   const patina = rockPatina(map); if (patina) group.add(patina);
   await Promise.all(bc.pending);
   return group;
