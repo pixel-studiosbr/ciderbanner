@@ -46,12 +46,12 @@ export const GradeShader = {
     // (a 0.10 linear shadow moves 0.037 -> 0.041) while returning ~12% to the sunlit end. Measured, not guessed.
     shadowPivot: { value: 0.80 },
     shadowGamma: { value: 1.45 },
-    shadowTint: { value: new THREE.Color(0.74, 0.85, 1.26) },
-    highTint: { value: new THREE.Color(1.12, 1.02, 0.90) },
-    splitStrength: { value: 0.95 },
-    vibrance: { value: 0.34 },
-    saturation: { value: 1.20 },
-    contrast: { value: 1.15 },   // applied BEFORE the sky is added, so it steepens the diorama only; p01 stays 0
+    shadowTint: { value: new THREE.Color(0.80, 0.88, 1.22) },
+    highTint: { value: new THREE.Color(1.06, 1.01, 0.94) },
+    splitStrength: { value: 0.86 },
+    vibrance: { value: 0.24 },
+    saturation: { value: 1.12 },
+    contrast: { value: 1.10 },   // applied BEFORE the sky is added, so it steepens the diorama only; p01 stays 0
     lift: { value: new THREE.Color(0.014, 0.024, 0.030) },   // FLOOR of every LIT shadow. Gated by `notBlack` below so terrain's
     //                                                        deliberately-black skirt/caps stay at 0 (CRITIQUE_R2 integration bug 4).
     // --- sky -----------------------------------------------------------------------------------------
@@ -146,14 +146,11 @@ export const GradeShader = {
     }
 
     vec3 applySnesColor(vec3 c, vec2 px) {
-      // Classic 16-bit SNES NTSC warmth & punchy midtone saturation
-      float l = dot(c, LUMA);
-      c = mix(vec3(l), c, 1.12);
-      c *= vec3(1.02, 1.005, 0.965);
-      // 4x4 ordered dither before 15-bit (BGR555: 32 levels per channel) quantization
-      float d = bayer4(px) * (0.65 / 31.0);
-      vec3 q = floor(clamp(c + d, 0.0, 1.0) * 31.0 + 0.5) / 31.0;
-      return q;
+      // Gentle 16-bit SNES NTSC warmth & clean 15-bit palette blend (preserves sprite detail & skin tones)
+      vec3 warm = c * vec3(1.015, 1.005, 0.975);
+      float d = bayer4(px) * (0.25 / 31.0);
+      vec3 q = floor(clamp(warm + d, 0.0, 1.0) * 31.0 + 0.5) / 31.0;
+      return mix(warm, q, 0.45);
     }
 
     float shoulder(float x) { // identity below knee, exponential roll-off above, asymptote 1.0

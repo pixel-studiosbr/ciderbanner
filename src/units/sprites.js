@@ -219,10 +219,6 @@ const FRAG_SAMPLE = /* glsl */`
     vec3 sat = mix(vec3(dot(c, LUMA)), c, mix(1.0, uLift.y, ramp));
     float mx = max(max(sat.r, sat.g), sat.b);
     if (mx > 1.0) { float lm = dot(sat, LUMA); sat = mix(vec3(lm), sat, clamp((1.0 - lm) / max(mx - lm, 1e-4), 0.0, 1.0)); }
-    // Subtle HD-2D vertical shading: feet grounded in cool shade, head/shoulders catch warm sunlight
-    float vGrad = smoothstep(0.08, 0.88, vMapUv.y);
-    vec3 vLight = mix(vec3(0.90, 0.92, 0.98), vec3(1.05, 1.03, 0.97), vGrad);
-    sat = mix(sat, min(sat * vLight, vec3(1.0)), notInk * 0.85);
     diffuseColor.rgb = sat;
   }
 `;
@@ -282,7 +278,7 @@ function makeMaterial(texture, tpScale = 1) {
     // passed 78.7-91.6). Raising the floor to 0.86 was solved from the measured display-vs-scene slope of the
     // c3 table (~89 display units per scene-linear unit): mid +9..+12, close +8, wide +2..4 — with the highest
     // measured unit (melee_rot1 Aldric 114.8) still 70 under the 184 ceiling, so nothing can clip.
-    uLift: { value: new THREE.Vector4(1.00, 1.24, 0.72, 0.86) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
+    uLift: { value: new THREE.Vector4(1.00, 1.20, 0.72, 0.86) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
     uGroundBias: { value: 0.10 },
     uTexSize: { value: new THREE.Vector2(...(texture.userData.size || [texture.image.width, texture.image.height])) },
     uTpScale: { value: tpScale },
@@ -649,8 +645,8 @@ export class UnitSprite {
     // z = the R6 interior band (body-side team px); w = the exterior team ply.
     const tc = new THREE.Color(TEAM_RIM[team]);
     this.u.uRim2.value.set(tc.r, tc.g, tc.b);
-    // Crisp 16-bit dark-ink outline at mid/wide zoom; no coloured team-rim dilation.
-    this.u.uRimW.value.set(0.62, 0.44, 0.0, 0.0);
+    // Use the original artwork edge only; no coloured screen-space dilation.
+    this.u.uRimW.value.set(99.0, 0.0, 0.0, 0.0);
   }
   /** Kill switch for the effect on this unit (debug / a mode that wants the clean diorama). */
   setSilhouette(on) { this.ghostOn = !!on && TEAM_SILHOUETTE[this.team] !== undefined; }
