@@ -219,6 +219,10 @@ const FRAG_SAMPLE = /* glsl */`
     vec3 sat = mix(vec3(dot(c, LUMA)), c, mix(1.0, uLift.y, ramp));
     float mx = max(max(sat.r, sat.g), sat.b);
     if (mx > 1.0) { float lm = dot(sat, LUMA); sat = mix(vec3(lm), sat, clamp((1.0 - lm) / max(mx - lm, 1e-4), 0.0, 1.0)); }
+    // Subtle HD-2D vertical shading: feet grounded in cool shade, head/shoulders catch warm sunlight
+    float vGrad = smoothstep(0.08, 0.88, vMapUv.y);
+    vec3 vLight = mix(vec3(0.90, 0.92, 0.98), vec3(1.05, 1.03, 0.97), vGrad);
+    sat = mix(sat, min(sat * vLight, vec3(1.0)), notInk * 0.85);
     diffuseColor.rgb = sat;
   }
 `;
@@ -477,7 +481,7 @@ let shadowTex = null;
 // renders mip-free with linear filtering (the quad is screen-space small; a crisp core beats a blurry one) and
 // the radius floor/ceiling both come up. SHADOW_TINT now runs near-neutral (0.96): the grade's cool split-tone
 // supplies the shade's blue itself, and the integration target is rgb(0.40, 0.40, 0.46) ON SCREEN, not authored.
-const SHADOW_CORE = 0.036;          // multiply factor at the core. c3 measured on-screen R ~0.36 at 0.035 (target
+const SHADOW_CORE = 0.032;          // multiply factor at the core. c3 measured on-screen R ~0.36 at 0.035 (target
                                     // 0.40); the 0.045 round made the 2-second test read 'contact shadow missing/
                                     // indistinct' on robed units, so core goes back down and the FLOOR below buys
                                     // the coverage instead
@@ -520,7 +524,7 @@ function makeShadowMaterial() {
 const clamp = THREE.MathUtils.clamp;
 const easeOutC = (k) => 1 - Math.pow(1 - k, 3);
 // Global kill switch for occlusion silhouettes (?ghost=off, or a cinematic that wants the clean diorama).
-let SILHOUETTES = false;
+let SILHOUETTES = true;
 export function setSilhouettesEnabled(on) { SILHOUETTES = !!on; }
 export function silhouettesEnabled() { return SILHOUETTES; }
 // Facing: 0=+z, 1=+x, 2=-z, 3=-x (rules.facingFrom). The camera yaw decides which row is shown and whether to mirror.
@@ -797,7 +801,7 @@ export class UnitSprite {
     }
     this.shadowU.uFade.value = fade * this.shadowOpacity;
     // the contact shadow stays ON THE GROUND under a hop (walk.ground) and shrinks as the body rises off it
-    const sr = this.shadowR * (1 / (1 + air * 0.5)) * (this.ko ? 1.35 : 1);
+    const sr = this.shadowR * 1.06 * (1 / (1 + air * 0.5)) * (this.ko ? 1.35 : 1);
     this.shadow.scale.set(sr, 1, sr * 0.66);
     this.shadow.position.set(this.bill.position.x, 0.02 + (this.walk && this.walk.ground != null ? this.walk.ground - this.root.position.y : 0), this.bill.position.z);   // R18: bill = off + stagger
     // A body on the floor is not a piece the player has to find, and a crystallised / removed unit is not on the
