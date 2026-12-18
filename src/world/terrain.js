@@ -90,7 +90,7 @@ function paintedMaterial(key, opts = {}, landscape = null) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFill = aFill;\nvAmb = aAmb;\nvLandscapeXZ = position.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;\nvarying float vAmb;\nuniform vec4 uTone; uniform float uToeGain;\nvarying vec2 vLandscapeXZ;\nuniform vec4 uLandscapeRect, uLandscapeMist;\nuniform float uLandscapePad;')
       // TONE trim (uTone.xy = desaturate, gain) then the side TOE lift (uTone.z = black-point lift, uToeGain)
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat _al = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(_al), uTone.x) * uTone.y;\ndiffuseColor.rgb = (vec3(uTone.z) + diffuseColor.rgb * (1.0 - uTone.z)) * uToeGain;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat _al = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(_al), uTone.x) * uTone.y;\ndiffuseColor.rgb = (vec3(uTone.z) + diffuseColor.rgb * (1.0 - uTone.z)) * uToeGain;\nfloat _wvar = sin(vLandscapeXZ.x * 1.15) * cos(vLandscapeXZ.y * 1.05) * 0.6 + sin((vLandscapeXZ.x + vLandscapeXZ.y) * 2.3) * 0.4;\ndiffuseColor.rgb *= (1.0 + _wvar * 0.055);')
       // R4 regression 1 (molten ground plane): the fill is AMBIENT BOUNCE, not a second copy of the albedo.
       // Emitting saturated albedo doubled the chroma of every warm top under the round-3 key and turned dirt,
       // sand and dry grass into lava. Desaturate the fill 55% toward its own luminance: the value hierarchy

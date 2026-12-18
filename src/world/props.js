@@ -84,8 +84,8 @@ function phash(x, z, s = 0) { const h = Math.sin(x * 127.1 + z * 311.7 + s * 74.
 // canopy value while leaving some species variation, and it scales TINT and GLOW together so the hue is
 // identical across the map and only the level moves.
 const FOLIAGE = new Set(['oak', 'pine', 'tree', 'bush']);
-const LEAF_TINT = [0.15, 0.82, 0.26], LEAF_GLOW = [0.035, 0.80, 0.10];
-const LEAF_LEVEL = { tree_pine: 1.16, tree_pine_b: 1.36, tree_oak_a: 0.76, tree_oak_b: 0.68, bush_a: 0.84, bush_b: 0.88 };
+const LEAF_TINT = [0.30, 0.72, 0.34], LEAF_GLOW = [0.09, 0.56, 0.14];
+const LEAF_LEVEL = { tree_pine: 1.10, tree_pine_b: 1.26, tree_oak_a: 0.74, tree_oak_b: 0.68, bush_a: 0.74, bush_b: 0.78 };
 // A billboard is a disc of radius w/2 once it yaws to face the camera, so w <= 1.6 keeps every prop inside
 // 0.3 tiles of overhang onto a neighbouring walkable tile (CRITIQUE_R2 rank 8, cross-owner half).
 const SPRITE_MAX_W = 1.58;
@@ -120,7 +120,13 @@ function billboardSprite(name, man, p, bc) {
   let S = bc.bill.get(mkey);
   if (!S) {
     const material = new THREE.MeshLambertMaterial({ transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: (leafy ? 1.0 : 0.34) * (leafy ? bc.leaf : bc.sprite) });
-    if (leafy) { const k = LEAF_LEVEL[name] || 1; material.color.setRGB(LEAF_TINT[0] * k, LEAF_TINT[1] * k, LEAF_TINT[2] * k); material.emissive.setRGB(LEAF_GLOW[0] * k, LEAF_GLOW[1] * k, LEAF_GLOW[2] * k); }
+    if (leafy) {
+      const k = LEAF_LEVEL[name] || 1; material.color.setRGB(LEAF_TINT[0] * k, LEAF_TINT[1] * k, LEAF_TINT[2] * k); material.emissive.setRGB(LEAF_GLOW[0] * k, LEAF_GLOW[1] * k, LEAF_GLOW[2] * k);
+      material.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.78, 1.05, smoothstep(0.05, 0.85, vMapUv.y));');
+      };
+      material.customProgramCacheKey = () => 'foliage-v2';
+    }
     S = { material, depth: null }; bc.bill.set(mkey, S);
   }
   const material = S.material;
