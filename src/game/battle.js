@@ -5,7 +5,7 @@ import { ABILITIES, CLASSES, STATUS, REACTIONS, Engine, KO_TURNS, stat, facingFr
 import { TeamEngine } from './team-engine.js';
 import { decide } from './ai.js';
 import { decideTeam } from './team-ai.js';
-import { loadBattleAtlas, UnitSprite } from '../units/sprites.js';
+import { loadAtlas, UnitSprite } from '../units/sprites.js';
 import { walkPath, attackWindup, attackRecover, hitReact, evadeReact, HITSTOP_MS, profileOf } from '../units/anim.js';
 import { stompDust } from '../vfx/unitfx.js';
 
@@ -74,7 +74,7 @@ export class Battle {
   worldPos(x, z, lift = 0) { return new THREE.Vector3(x + 0.5, this.map.at(x, z).h * HSTEP + lift, z + 0.5); }
   async addUnit(team, cls, x, z, name, opts) {
     const u = this.engine.addUnit(team, cls, x, z, name, opts);
-    const atlas = await loadBattleAtlas(u); const s = new UnitSprite(atlas, { height: u.height ? u.height : undefined });
+    const atlas = await loadAtlas(u.spriteName); const s = new UnitSprite(atlas, { height: u.height ? u.height : undefined });
     s.setTeam(u.team);   // team colour for the occlusion silhouette (units/sprites.js); the sprite owns everything else about it
     s.root.position.copy(this.worldPos(x, z)); s.facing = u.facing; this.unitGroup.add(s.root); this.sprites.set(u.id, s);
     return u;
@@ -367,7 +367,7 @@ export class Battle {
     this.stats = new Map(structuredClone(s.stats));
     for (const [k, r] of this.snapshotExtra) if (k in s.extra) { try { r.load(structuredClone(s.extra[k])); } catch (e) { console.warn('restore extra', k, e); } }
     this.over = !!this.engine.over; this.winner = this.engine.winner ?? null; this.active = null; this.moveSnap = null; this.endFacing = null;
-    for (const u of added) { try { const sp = new UnitSprite(await loadBattleAtlas(u), { height: u.height || undefined }); sp.setTeam(u.team); this.unitGroup.add(sp.root); this.sprites.set(u.id, sp); } catch (e) { console.warn('rewind sprite', e); } }
+    for (const u of added) { try { const sp = new UnitSprite(await loadAtlas(u.spriteName), { height: u.height || undefined }); sp.setTeam(u.team); this.unitGroup.add(sp.root); this.sprites.set(u.id, sp); } catch (e) { console.warn('rewind sprite', e); } }
     this.resync(removed, s);
     const unit = this.units.find((u) => u.id === s.unitId) || null;
     this.emit('rewind', { turn: s.turn, unit, snapshot: s, removed });

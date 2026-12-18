@@ -17,7 +17,7 @@ import { createPipeline } from '../render/pipeline.js';
 import { buildLighting } from '../render/lighting.js';
 import { createCutaway, unitFocus, tileFocus, fieldFocus } from '../render/cutaway.js';
 import { createHouseFade } from '../render/housefade.js';
-import { loadBattleAtlas } from '../units/sprites.js';
+import { preloadAtlases } from '../units/sprites.js';
 import { spriteFor } from '../units/roster.js';
 import { CLASSES } from '../game/data.js';
 
@@ -57,10 +57,7 @@ const names = camp ? camp.names : { A: ['Aldric', 'Seren', 'Tobin', 'Ysolde', 'O
 // from what addUnit asks for — a miss would only cost a cache-cold fetch, never a wrong sheet.
 const propsP = buildProps(MAP);
 // CLASSES[cls].sprite first: a job that borrows another class's sheet (the hero's Oathknight -> knight) resolves there.
-const atlasP = Promise.all(['A','B'].flatMap(team => roster[team].map((c,i) => {
-  const opts = camp?.opts?.[team]?.[i] || {};
-  return loadBattleAtlas({ team, name: names[team]?.[i], equip: opts.equip, companyKey: opts.companyKey, spriteName: opts.sprite || CLASSES[c]?.sprite || spriteFor(c) }).catch(() => null);
-})));
+const atlasP = preloadAtlases([...roster.A, ...roster.B].map((c) => CLASSES[c]?.sprite || spriteFor(c)));
 // Optional modules owned by other items are wired here if present (camera cinematics, audio).
 const optional = import.meta.glob(['../render/cinematics.js', '../audio/audio.js']);
 const optionalP = Object.entries(optional).map(([path, load]) => [path, load().catch((e) => { console.error('optional module failed', path, e); return null; })]);

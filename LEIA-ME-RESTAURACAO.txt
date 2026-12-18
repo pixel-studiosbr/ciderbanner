@@ -1,0 +1,19 @@
+CINDERBANNER — RETORNO À VERSÃO COMPANHIA DAS CINZAS
+Restaura exatamente o código anterior às duas atualizações de sprites, a partir
+dos arquivos das versões Reconstrução Tática, HUD Limpa e Crônicas da Companhia
+das Cinzas. Mantém a arte original, regras, história, câmera e HUD daquelas versões.
+
+INSTRUÇÕES
+1. Extraia o ZIP na raiz do projeto (onde estão index.html, src/ e public/).
+2. Confirme a substituição dos três arquivos JavaScript. Os sprites originais
+   de public/sprites/ precisam continuar presentes (as atualizações anteriores
+   adicionavam subpastas separadas, sem substituir esses arquivos originais).
+3. Se instalou a atualização ilustrada, pode apagar public/sprites/illustrated/
+   e src/units/illustrated.js e tools/checks/illustrated.mjs.
+   Se também instalou a atualização procedural anterior, pode apagar
+   public/sprites/animated/. Estas pastas não são mais utilizadas.
+   NÃO apague a pasta public/sprites/ inteira.
+4. Faça o build/publicação como já costuma fazer.
+
+Não foram alterados arquivos no GitHub. Os três arquivos são cópias exatas das
+versões listadas, e a sintaxe JavaScript foi verificada.
