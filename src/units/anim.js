@@ -13,11 +13,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 const easeIn = (k) => k * k;
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
-const TILE_MS = 250;       // walk: ms per tile (2 steps per tile)
-const TURN_MS = 40;        // turn-in-place beat when the path bends (held on the planted contact frame)
+const TILE_MS = 210;       // walk: ms per tile (2 steps per tile)
+const TURN_MS = 30;        // turn-in-place beat when the path bends (held on the planted contact frame)
 // Jump (height change of 2+ steps): crouch -> air -> land, the genre's hop. One-step changes stay inside the stride.
-const CROUCH_MS = 60, AIR_MS = 200, AIR_PER_STEP = 25, LAND_MS = 80;
-export const HITSTOP_MS = 75;   // impact freeze: attacker holds the contact frame, victim holds the white flash
+const CROUCH_MS = 55, AIR_MS = 185, AIR_PER_STEP = 22, LAND_MS = 70;
+export const HITSTOP_MS = 80;   // impact freeze: attacker holds the contact frame, victim holds the white flash
 
 async function tween(ms, fn) { const t0 = now(); for (;;) { const k = ms > 0 ? Math.min(1, (now() - t0) / ms) : 1; fn(k); if (k >= 1) return; await raf(); } }
 /** Offset tween with ownership: a newer offset animation on the same sprite cancels this one (returns false). */
@@ -193,7 +193,7 @@ export function hitReact(s, dir, speed = 1, opts = {}) {
   s.off.copy(dir).multiplyScalar(pop); s.squash = -0.09; lean(tilt * 0.7);
   (async () => {
     if (opts.stop && !(await hold(s, tok, opts.stop))) return;
-    if (!(await offTween(s, tok, 85 / speed, (k) => { const e = easeOut(k); s.off.copy(dir).multiplyScalar(pop + (dist - pop) * e); s.squash = -0.09 * (1 - k); lean(tilt * (0.7 + 0.3 * e)); s.hop = opts.heavy ? 0.06 * Math.sin(k * Math.PI) : 0; }))) return;
+    if (!(await offTween(s, tok, 85 / speed, (k) => { const e = easeOut(k); s.off.copy(dir).multiplyScalar(pop + (dist - pop) * e); s.squash = -0.09 * (1 - k); lean(tilt * (0.7 + 0.3 * e)); s.hop = (opts.heavy ? 0.08 : 0.03) * Math.sin(k * Math.PI); }))) return;
     s.hop = 0; if (!(await hold(s, tok, 60 / speed))) return;
     if (!(await offTween(s, tok, 230 / speed, (k) => { const e = easeInOut(k); s.off.copy(dir).multiplyScalar(dist * (1 - e)); lean(tilt * (1 - e) - 0.03 * Math.sin(e * Math.PI)); }))) return;
     s.off.set(0, 0, 0); s.squash = 0; s.lean = 0; if (!s.ko) s.setPose('idle');

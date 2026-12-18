@@ -278,7 +278,7 @@ function makeMaterial(texture, tpScale = 1) {
     // passed 78.7-91.6). Raising the floor to 0.86 was solved from the measured display-vs-scene slope of the
     // c3 table (~89 display units per scene-linear unit): mid +9..+12, close +8, wide +2..4 — with the highest
     // measured unit (melee_rot1 Aldric 114.8) still 70 under the 184 ceiling, so nothing can clip.
-    uLift: { value: new THREE.Vector4(1.00, 1.20, 0.72, 0.86) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
+    uLift: { value: new THREE.Vector4(1.00, 1.24, 0.72, 0.86) }, uLiftT: { value: new THREE.Vector2(0.90, 1.50) },
     uGroundBias: { value: 0.10 },
     uTexSize: { value: new THREE.Vector2(...(texture.userData.size || [texture.image.width, texture.image.height])) },
     uTpScale: { value: tpScale },
@@ -645,8 +645,8 @@ export class UnitSprite {
     // z = the R6 interior band (body-side team px); w = the exterior team ply.
     const tc = new THREE.Color(TEAM_RIM[team]);
     this.u.uRim2.value.set(tc.r, tc.g, tc.b);
-    // Use the original artwork edge only; no coloured screen-space dilation.
-    this.u.uRimW.value.set(99.0, 0.0, 0.0, 0.0);
+    // Crisp 16-bit dark-ink outline at mid/wide zoom; no coloured team-rim dilation.
+    this.u.uRimW.value.set(0.62, 0.44, 0.0, 0.0);
   }
   /** Kill switch for the effect on this unit (debug / a mode that wants the clean diorama). */
   setSilhouette(on) { this.ghostOn = !!on && TEAM_SILHOUETTE[this.team] !== undefined; }
@@ -746,9 +746,10 @@ export class UnitSprite {
       air = hop + (w.ground != null ? this.root.position.y - w.ground : 0);
     } else if (this.charging) {
       const pulse = 0.5 + 0.5 * Math.sin(this.t * 5.5);
-      P.position.set(0, this.hop + (M === 'float' ? 0.14 : 0), 0); P.rotation.set(0, 0, 0); P.scale.set(1 + pulse * 0.02, 1 + pulse * 0.03, 1);
-      this.u.uFlash.value = Math.max(this.flash, pulse * 0.16);
-      air = this.hop;
+      const bob = 0.035 * Math.sin(this.t * 4.2);
+      P.position.set(0, this.hop + bob + (M === 'float' ? 0.14 : 0), 0); P.rotation.set(0, 0, 0); P.scale.set(1 + pulse * 0.025, 1 + pulse * 0.035, 1);
+      this.u.uFlash.value = Math.max(this.flash, pulse * 0.14);
+      air = this.hop + bob;
     } else {
       // The idle breath is the idle/idle_b FRAME PAIR selected above — that is the animation. The sub-pixel rise
       // below only keeps the hold between the two frames from being a dead freeze.
@@ -785,7 +786,15 @@ export class UnitSprite {
       const beat = nowMs - this.koBeatAt; if (beat < 260) tint += 0.35 * Math.sin(beat / 260 * Math.PI);
       if (this.koLeft <= 1) tint *= 0.62 + 0.38 * (Math.sin(nowMs / 1000 * Math.PI * 2 * 2.2) > 0 ? 1 : 0);
     }
-    this.u.uTint.value.setScalar(tint);
+    if (this.charging && !this.ko) {
+      const cp = 0.5 + 0.5 * Math.sin(this.t * 5.5);
+      this.u.uTint.value.setRGB(0.88 + 0.14 * cp, 0.96 + 0.06 * cp, 1.08 + 0.14 * cp);
+    } else if (this.wounded && !this.ko) {
+      const wp = Math.max(0, Math.sin(this.t * 4.2));
+      this.u.uTint.value.setRGB(1.0 + 0.12 * wp, 1.0 - 0.10 * wp, 1.0 - 0.10 * wp);
+    } else {
+      this.u.uTint.value.setScalar(tint);
+    }
     this.shadowU.uFade.value = fade * this.shadowOpacity;
     // the contact shadow stays ON THE GROUND under a hop (walk.ground) and shrinks as the body rises off it
     const sr = this.shadowR * (1 / (1 + air * 0.5)) * (this.ko ? 1.35 : 1);

@@ -7,6 +7,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { GradeShader } from './post/grade.js';
+import { prefs, onPrefs } from '../ui/prefs.js';
 // Renderer + frame composition. Owned by the lighting item.
 // Stack: scene (linear HDR, MSAA where available, depth texture) → GTAO (reads that depth, so sprite cut-outs occlude
 //        correctly) → bloom (threshold above lit diffuse white: only VFX / emissive lift) → grade (tonemap, shadow
@@ -207,6 +208,7 @@ export function createPipeline(canvas) {
   // element screenshot fires exactly one resize, so every screenshot in a grade sweep captured the defaults. Found
   // in r5 when shadowGamma 1.45 -> 3.0 produced a byte-identical frame. Recorded here and re-applied in build().
   const gradeOverrides = {};
+  onPrefs((o) => { if (passes?.grade?.uniforms?.snesFilter && !('snesFilter' in gradeOverrides)) passes.grade.uniforms.snesFilter.value = o.snesFilter ? 1.0 : 0.0; });
   function applyGrade(pass, u) {
     for (const k in u) { const v = pass.uniforms[k]; if (!v) continue; if (v.value?.set && typeof u[k] !== 'number') v.value.set(...[].concat(u[k])); else v.value = u[k]; }
   }
@@ -287,6 +289,7 @@ export function createPipeline(canvas) {
       bloom.scale = opts.bloomScale; passes.bloom = bloom; composer.addPass(bloom);
     }
     const grade = new ShaderPass(GradeShader); grade.uniforms.tDepth.value = target.depthTexture; grade.uniforms.aspect.value = size.w / size.h;
+    grade.uniforms.snesFilter.value = prefs().snesFilter ? 1.0 : 0.0;
     applyGrade(grade, gradeOverrides);
     passes.grade = grade; composer.addPass(grade);
     // MSAA is preferred (it smooths geometry edges without ever touching a magnified sprite texel), but the

@@ -103,6 +103,7 @@ export const GradeShader = {
     spellTint: { value: new THREE.Color(0.5, 0.6, 1.0) },
     spellCenter: { value: new THREE.Vector2(0.5, 0.5) },
     spellRadius: { value: new THREE.Vector2(0.1, 0.18) },
+    snesFilter: { value: 1.0 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -115,8 +116,42 @@ export const GradeShader = {
     uniform vec3 shadowTint, highTint, lift, skyTop, skyMid, skyLow, skyFloor, hazeColor;
     uniform vec2 sunScreen, depthCueRange;
     uniform float spellAmt, spellFlash; uniform vec3 spellTint; uniform vec2 spellCenter, spellRadius;
+    uniform float snesFilter;
     varying vec2 vUv;
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+    float bayer4(vec2 p) {
+      int x = int(mod(p.x, 4.0));
+      int y = int(mod(p.y, 4.0));
+      int idx = y * 4 + x;
+      if (idx == 0)  return  0.0 / 16.0 - 0.5;
+      if (idx == 1)  return  8.0 / 16.0 - 0.5;
+      if (idx == 2)  return  2.0 / 16.0 - 0.5;
+      if (idx == 3)  return 10.0 / 16.0 - 0.5;
+      if (idx == 4)  return 12.0 / 16.0 - 0.5;
+      if (idx == 5)  return  4.0 / 16.0 - 0.5;
+      if (idx == 6)  return 14.0 / 16.0 - 0.5;
+      if (idx == 7)  return  6.0 / 16.0 - 0.5;
+      if (idx == 8)  return  3.0 / 16.0 - 0.5;
+      if (idx == 9)  return 11.0 / 16.0 - 0.5;
+      if (idx == 10) return  1.0 / 16.0 - 0.5;
+      if (idx == 11) return  9.0 / 16.0 - 0.5;
+      if (idx == 12) return 15.0 / 16.0 - 0.5;
+      if (idx == 13) return  7.0 / 16.0 - 0.5;
+      if (idx == 14) return 13.0 / 16.0 - 0.5;
+      return 5.0 / 16.0 - 0.5;
+    }
+
+    vec3 applySnesColor(vec3 c, vec2 px) {
+      // Classic 16-bit SNES NTSC warmth & punchy midtone saturation
+      float l = dot(c, LUMA);
+      c = mix(vec3(l), c, 1.12);
+      c *= vec3(1.02, 1.005, 0.965);
+      // 4x4 ordered dither before 15-bit (BGR555: 32 levels per channel) quantization
+      float d = bayer4(px) * (0.65 / 31.0);
+      vec3 q = floor(clamp(c + d, 0.0, 1.0) * 31.0 + 0.5) / 31.0;
+      return q;
+    }
 
     float shoulder(float x) { // identity below knee, exponential roll-off above, asymptote 1.0
       if (x <= knee) return x;
@@ -287,6 +322,9 @@ export const GradeShader = {
       outc = mix(outc, grade, look);
       float n = hash(floor(gl_FragCoord.xy)) - 0.5;
       outc += n * grain * mix(1.0, 0.65, look);
+      if (snesFilter > 0.0) {
+        outc = mix(outc, applySnesColor(outc, gl_FragCoord.xy), clamp(snesFilter, 0.0, 1.0));
+      }
 
       gl_FragColor = vec4(clamp(outc, 0.0, 1.0), 1.0);
     }`,

@@ -107,8 +107,8 @@ export const tokenLabel = (t) => LABELS[t] || t;
 
 // ---------------------------------------------------------------- storage
 const DEFAULTS = { v: 2, music: 8, sfx: 8, speed: 'fast', text: 'fast', fluid: true, endPrompt: false, confirm: false, wrap: true, autoRotate: true, cinematicCamera: false, quickBoard: true, autoFacing: true,
-  uiScale: 'auto', textSize: 'normal', shake: 100, flash: 'full', palette: 'default', difficulty: 'story', rewind: '10', keys: {} };
-export const SECTIONS = { audio: ['music', 'sfx'], gameplay: ['fluid', 'speed', 'text', 'endPrompt', 'confirm', 'wrap', 'cinematicCamera', 'autoRotate', 'quickBoard', 'autoFacing', 'rewind'], display: ['uiScale', 'textSize', 'shake', 'flash', 'palette'], controls: ['keys'] };
+  uiScale: 'auto', textSize: 'normal', shake: 100, flash: 'full', palette: 'default', snesFilter: true, difficulty: 'story', rewind: '10', keys: {} };
+export const SECTIONS = { audio: ['music', 'sfx'], gameplay: ['fluid', 'speed', 'text', 'endPrompt', 'confirm', 'wrap', 'cinematicCamera', 'autoRotate', 'quickBoard', 'autoFacing', 'rewind'], display: ['uiScale', 'textSize', 'shake', 'flash', 'palette', 'snesFilter'], controls: ['keys'] };
 export const defaults = () => JSON.parse(JSON.stringify(DEFAULTS));
 
 function store() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } }
@@ -125,6 +125,7 @@ export function sanitize(o) {
   out.uiScale = oneOf(UI_SCALES, String(src.uiScale ?? 'auto'), 'auto'); out.textSize = oneOf(TEXT_SIZES, src.textSize, 'normal');
   out.shake = int(src.shake ?? 100, 0, 100, 100); out.shake -= out.shake % 10;
   out.flash = oneOf(FLASHES, src.flash, 'full'); out.palette = PALETTES[src.palette] ? src.palette : 'default';
+  if (typeof src.snesFilter === 'boolean') out.snesFilter = src.snesFilter;
   if (isObj(src.keys)) for (const [id, list] of Object.entries(src.keys)) {
     if (!ACTION[id] || !Array.isArray(list)) continue;
     const l = list.slice(0, SLOTS).map((t) => (typeof t === 'string' && t && !RESERVED.has(t) ? t : null));

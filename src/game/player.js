@@ -23,7 +23,7 @@ import { installTouch } from '../ui/touch-controls.js';   // Options: end-turn p
 // Footprint tag for both menus. abilityInfo reports a shaped ability's reach in `area` and names the shape in
 // `shape`, so a plus/rank/file/ring/line stops printing as the single tile `ab.area` claims it is.
 const foot = (i) => (i.area ? ` A${i.area}${i.shape ? ' ' + i.shape : ''}` : '');
-const SPEEDS = [1, 2, 4];
+const SPEEDS = [1, 1.5, 2, 4];
 const ORD = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const faceTo = (u, x, z) => { const dx = x - u.x, dz = z - u.z; if (!dx && !dz) return null; return Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? 1 : 3) : (dz >= 0 ? 0 : 2); };
 export class PlayerController {
@@ -144,8 +144,13 @@ export class PlayerController {
     valid = valid.filter((t) => { const m = this.battle.map.at(t.x, t.z); return m && !m.void && Number.isFinite(m.h); });
     if (!valid.length) { res(null); return; }
     const ok = new Set(valid.map((t) => `${t.x},${t.z}`)); this.validPick = ok; this.pickMode = mode;
-    // Tab cycles occupied tiles first (that is what a player actually aims at), then the rest
-    const occupied = valid.filter((t) => this.unitAt(t.x, t.z)); this.targets = occupied.length ? occupied : valid; this.targetIdx = this.targets.findIndex((t) => t.x === this.cursor?.x && t.z === this.cursor?.z);
+    // Tab cycles occupied tiles first (sorted nearest to active unit), then the rest
+    const act = this.battle.active;
+    const occupied = valid.filter((t) => this.unitAt(t.x, t.z));
+    if (act && occupied.length > 1) {
+      occupied.sort((a, b) => (Math.abs(a.x - act.x) + Math.abs(a.z - act.z)) - (Math.abs(b.x - act.x) + Math.abs(b.z - act.z)));
+    }
+    this.targets = occupied.length ? occupied : valid; this.targetIdx = this.targets.findIndex((t) => t.x === this.cursor?.x && t.z === this.cursor?.z);
     const done = (v) => { this.pick = null; this.cancel = null; this.targets = null; this.validPick = null; this.pickMode = null; res(v); };
     // R15 (review15 P12): a confirm outside the field used to be silently ignored. Buzz, flash, and say why.
     this.pick = (t) => { if (ok.has(`${t.x},${t.z}`)) done(t); else this.ui.refuse?.(valid.length ? "Fora do alcance: escolha uma casa dentro do campo." : "Nada ao alcance.", t); };
@@ -233,16 +238,28 @@ export class PlayerController {
       ];
       // At the command menu, hovering another unit shows its card and, for an enemy, where it can walk next turn (red)
       // and the ring its weapon / skills reach beyond that (orange): together, every tile it can strike.
-      if ((this.battle.engine.teamTurns || prefs().fluid)) {
+      const paintFluid = () => {
+        if (!(this.battle.engine.teamTurns || prefs().fluid)) return;
         if (canMove) this.overlay.showMove(walkTiles);
         if (direct.length) this.overlay.showTarget(direct);
         if (advance.length) this.overlay.showArea(advance);
+      };
+      if ((this.battle.engine.teamTurns || prefs().fluid)) {
+        paintFluid();
         this.ui.announce(advance.length ? 'Vermelho: atacar · Laranja: avançar e atacar' :
           direct.length ? 'Azul: mover · Vermelho: atacar' :
           canAttack && canMove ? 'Azul: mover · Aproxime-se do inimigo' : 'Escolha um comando');
       }
-      this.onHover = (h) => { if(E.teamTurns){this.ui.forecast(null);return;} this.showHoverCard(h); if (prefs().fluid) return; this.overlay.clear(); this.overlay.showActive(u.x, u.z); const v = h && this.unitAt(h.x, h.z);
-        if (v && !v.ko && E.teamOf(v) !== E.teamOf(u)) { const zn = strikeZone(E, v); this.overlay.showThreat(zn.walk, zn.strike); } };
+      this.onHover = (h) => {
+        this.showHoverCard(h);
+        this.overlay.clear(); this.overlay.showActive(u.x, u.z);
+        const v = h && this.unitAt(h.x, h.z);
+        if (v && !v.ko && E.teamOf(v) !== E.teamOf(u)) {
+          const zn = strikeZone(E, v); this.overlay.showThreat(zn.walk, zn.strike);
+        } else {
+          paintFluid();
+        }
+      };
       // the CT strip follows the highlighted command: Move / Act / Wait each show where this unit's next turn lands
       const onSel = (it) => { if (it?.id === 'quickattack') this.ui.announce('Atacar · ' + attackHint); if ((this.battle.engine.teamTurns || prefs().fluid)) return; const id = it?.id === 'undo' ? 'wait' : it?.id; const action = id === 'quickattack' || id === 'items' ? 'act' : id; const lab = id === 'quickattack' ? 'Atacar' : id === 'move' ? 'Mover' : id === 'act' ? 'Habilidade' : id === 'items' ? 'Item' : 'Esperar'; this.previewStrip({ reset: this.resetIf(u, action === 'move' || action === 'act' ? action : 'wait') }, lab); };
       // Board shortcuts open a preview, never commit a move/attack on the first click.
@@ -336,7 +353,11 @@ export class PlayerController {
       }
       return false;
     }
-    const direct = plans.filter(p => !p.approach), advance = plans.filter(p => p.approach);
+    const byHp = (p, q) => {
+      const vp = E.units.find(o => o.id === p.targetId), vq = E.units.find(o => o.id === q.targetId);
+      return (vp?.hp ?? 1e9) - (vq?.hp ?? 1e9);
+    };
+    const direct = plans.filter(p => !p.approach).sort(byHp), advance = plans.filter(p => p.approach).sort(byHp);
     const at = h => h && plans.find(p => p.x === h.x && p.z === h.z);
     const paint = h => {
       ov.clear(); ov.showActive(u.x,u.z);

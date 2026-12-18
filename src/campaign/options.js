@@ -38,6 +38,7 @@ function rowsFor(page) {
     { id: 'shake', label: "Tremor de tela", kind: 'pct', desc: "Tremor da câmera com golpes fortes, nocautes e grandes magias. 0% desativa." },
     { id: 'flash', label: "Intensidade dos flashes", kind: 'choice', list: P.FLASHES, desc: "Flashes da tela, luz de magias e flashes de golpe nas unidades. Reduzido/Mínimo para sensibilidade à luz." },
     { id: 'palette', label: "Cores das equipes", kind: 'choice', list: Object.entries(P.PALETTES).map(([id, p]) => ({ id, label: p.label })), desc: null },
+    { id: 'snesFilter', label: "Filtro de cores SNES", kind: 'toggle', list: onOff, desc: "Aplica paleta de 15 bits (32.768 cores), dither ordenado 4x4 e tons quentes clássicos de Super Nintendo." },
     { kind: 'reset', label: "Restaurar tela padrão", page },
   ];
   const out = [];
