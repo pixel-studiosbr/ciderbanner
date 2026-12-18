@@ -1363,7 +1363,7 @@ export async function buildProps(map, { landscape = null } = {}) {
   // R7 night mood: the window glass glows warm (lit interiors) instead of reflecting a dusk sky. GLASS is shared at
   // module scope, so it is set on EVERY build -- an editor that loads a day map after a night one resets it.
   const night = activeMood(map) === 'night';
-  GLASS.color.set(night ? 0x6a4a20 : 0x1c2b45); GLASS.emissive.set(night ? 0xffb050 : 0x0a1a33); GLASS.emissiveIntensity = night ? 2.4 : FILL * 0.85;
+  GLASS.color.set(night ? 0x6a4a20 : 0x5c3e18); GLASS.emissive.set(night ? 0xffb050 : 0xe8963a); GLASS.emissiveIntensity = night ? 2.4 : 1.55;
   for (const p of [...map.props, ...(landscape?.decor || [])]) {
     let obj = null;
     switch (p.type) {

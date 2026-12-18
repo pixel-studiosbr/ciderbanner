@@ -3,8 +3,8 @@ import * as THREE from 'three';
 // Whole-building visibility. No shader clipping, discard, or shared material edits.
 // Houses are excluded from the world-space batch in props.js; every house has its own
 // material set when fading, and returns to its original opaque materials afterwards.
-const FADE_SECONDS = 0.20;
-const MIN_OPACITY = 0.18;
+const FADE_SECONDS = 0.16;
+const MIN_OPACITY = 0.28;
 const PROBE_SECONDS = 0.075;
 const SAMPLES = [[0, .48], [0, .78], [-.22, .58], [.22, .58], [0, .22]];
 

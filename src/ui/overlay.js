@@ -60,13 +60,14 @@ function canvasTexture(w, h, draw) {
 // separators near-black — all multiplied into the field hue.
 function drawField(g, w, h) {
   g.clearRect(0, 0, w, h);
-  g.fillStyle = 'rgba(255,255,255,0.34)'; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(255,255,255,0.60)'; g.lineWidth = 1;
-  for (let d = -h; d < w; d += 8) { g.beginPath(); g.moveTo(d, 0); g.lineTo(d + h, h); g.stroke(); }
-  const r = Math.max(2, w * 0.055);
-  // cycle 5: 2.4 texels mip-washed to ~1px read as 'separators faint over water' — 3.5 texels
-  // survives the ~2x minification at menu zoom as a hard 2px grid line on any ground.
-  g.strokeStyle = 'rgba(8,8,8,1)'; g.lineWidth = Math.max(2, w * 0.055);
+  const grd = g.createRadialGradient(w * 0.5, h * 0.5, w * 0.08, w * 0.5, h * 0.5, w * 0.65);
+  grd.addColorStop(0, 'rgba(255,255,255,0.22)');
+  grd.addColorStop(1, 'rgba(255,255,255,0.40)');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 1;
+  for (let d = -h; d < w; d += 10) { g.beginPath(); g.moveTo(d, 0); g.lineTo(d + h, h); g.stroke(); }
+  const r = Math.max(2, w * 0.045);
+  g.strokeStyle = 'rgba(8,14,22,0.58)'; g.lineWidth = Math.max(1.5, w * 0.045);
   g.strokeRect(r * 0.5, r * 0.5, w - r, h - r);
 }
 // Solid-base plate texture for the ACTIVE plate and the CURSOR tile: their round-5C / round-4 value
@@ -86,8 +87,9 @@ function drawPlate(g, w, h) {
 // bright inner stroke reading 'incomplete/soft'; at a 4px screen band that is 2.3px halo + 1.7px
 // stroke, and at close zoom 3.5 + 2.5, matching the prescription's 3px halo + 1-2px (+) stroke.
 function drawEdge(g, w, h) {
-  g.fillStyle = '#07141c'; g.fillRect(0, 0, w, h * 0.58);
-  g.fillStyle = '#ffffff'; g.fillRect(0, h * 0.58, w, h * 0.42);
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = 'rgba(7,20,28,0.72)'; g.fillRect(0, 0, w, h * 0.55);
+  g.fillStyle = 'rgba(255,255,255,0.88)'; g.fillRect(0, h * 0.55, w, h * 0.45);
 }
 // the genre's tile cursor: a yellow ring with a small blade hanging beneath it.
 function drawMarker(g, w, h) {

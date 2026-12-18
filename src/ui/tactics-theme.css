@@ -55,7 +55,7 @@ body #ui #menu .item.sel {background:linear-gradient(90deg,#665637,#35415b);colo
 body .k-win .op-pane {background:#aaa18b33;border-color:#9b8b6e;box-shadow:inset 0 1px 3px #413c2b24;}
 body .k-win .op-pages .k-item.cur:not(.sel) {box-shadow:inset 3px 0 #9c773c;color:#76521d;}
 body .k-win .k-bar, body #ui .srow .bar {border-radius:2px;}
-body .k-pausebtn {background:linear-gradient(#3e4d68,#1a253d);border:1px solid #c7ad73;border-radius:3px;box-shadow:0 2px 7px #0008;color:#f4ecd6;}
+body .k-pausebtn {background:linear-gradient(155deg,#3e4d68,#1a253d);border:1px solid #c7ad73;border-radius:3px;box-shadow:0 0 0 2px #111a29,inset 0 0 0 1px #45526b,0 4px 12px #0008;color:#f4ecd6;text-shadow:0 1px 1px #0c1424;}
 body .pixel-dialog {color:#f4ecd6;background:linear-gradient(150deg,#35435c,#18243b);border:1px solid #c7ad73;border-radius:4px;box-shadow:0 0 0 2px #111a29,inset 0 0 0 2px #45526b,0 10px 42px #000a;}
 body .pixel-dialog .pixel-header {border-color:#9c895e;}
 body .pixel-dialog button {background:#263650;border-color:#8e927e;border-radius:2px;}
@@ -71,7 +71,7 @@ body .sg-say.below .sg-tail::after {border-bottom-color:#e9e2cd;}
 /* Large-map camera commands, intentionally independent of the active battle action. */
 .tac-camera-tools{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(56px,calc(env(safe-area-inset-top) + 46px));display:flex;gap:4px;z-index:19;}
 .tac-camera-tools[hidden]{display:none;}
-.tac-camera-tools button{width:40px;height:40px;display:grid;place-items:center;border:1px solid #c5ad78;border-radius:3px;background:linear-gradient(#36445f,#18243b);color:#f7e8bb;box-shadow:0 2px 5px #0007;font:22px/1 system-ui;cursor:pointer;touch-action:manipulation;}
+.tac-camera-tools button{width:40px;height:40px;display:grid;place-items:center;border:1px solid #c7ad73;border-radius:3px;background:linear-gradient(155deg,#36445f,#18243b);color:#f7e8bb;box-shadow:0 0 0 2px #111a29,inset 0 0 0 1px #45526b,0 4px 10px #0007;font:22px/1 system-ui;cursor:pointer;touch-action:manipulation;text-shadow:0 1px 1px #0c1424;}
 .tac-camera-tools button:hover,.tac-camera-tools button:focus-visible{outline:1px solid #ffdf9b;background:#685736;}
 #turn-order .cap{min-width:90px;}
 @media(pointer:coarse) and (max-width:1000px){
