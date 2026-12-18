@@ -1,0 +1,39 @@
+CINDERBANNER — SPRITES ILUSTRADOS | PIXEL STUDIOS
+
+Atualização incremental para a versão Companhia das Cinzas / Personagens Animados.
+Não substitui o jogo inteiro. Extraia o conteúdo por cima da pasta raiz do jogo,
+onde ficam index.html, src/ e public/. Confirme a substituição dos arquivos JS.
+Os sprites originais em public/sprites devem permanecer como reserva.
+A pasta illustrated/ é uma nova identidade de arte; os sprites da versão animated/
+anterior passam a não ser utilizados e podem ser removidos se desejar.
+Execute o mesmo processo de build/publicação que já utiliza (npm run build).
+Para testar com a arte original, adicione ?sprites=classic ao endereço de teste.
+
+O QUE MUDOU
+- Aldric, Seren, Tobin, Ysolde, Brannoc e Pell: recortes de imagens reais produzidas
+  pelo gerador visual da conversa. Não são personagens desenhados com código.
+- Dez aparências de inimigos: soldado, bandido, arqueiro, mago, assassino,
+  esqueleto, esqueleto arqueiro, esqueleto mago, lobo e cavaleiro negro.
+- Poses ilustradas para espera, guarda, ataque, habilidade, dano, locomoção e
+  queda, conforme a disponibilidade na prancha. Arqueiros inimigos utilizam
+  poses alternadas com a animação de projeção do jogo e queda do motor.
+- Encaixe pelos pés, alfa real, mipmaps e compartilhamento dos quadros
+  repetidos para reduzir memória e custo de carregamento.
+- A rotação usa as vistas 3/4 ilustradas espelhadas; a prancha não oferece
+  desenhos traseiros completos e exclusivos de cada direção.
+- Inimigos/classes que não receberam arte nova permanecem com a arte original.
+- Não alterei as regras de batalha, HUD, câmera, fonte exclusiva da Pixel,
+  história, interface, Pixel ID, conquistas nem os arquivos de salvamento.
+- Não foi feito deploy nem alteração de GitHub.
+
+VALIDAÇÃO
+node tools/checks/illustrated.mjs
+23 casos de seleção de personagem/classe; 16 atlas; 384 posições lógicas
+de quadro (incluindo referências reaproveitadas), cadeias mip completas.
+Sintaxe dos JS e transparência dos recortes verificadas.
+Teste de gameplay WebGL real em desktop e mobile ainda necessário.
+
+ARTE
+Sprites recortados das duas pranchas ImageGen desta conversa:
+"Sprite Sheet de Tático RPG em Pixel Art.png" e
+"Pacote de Sprites Cinderbanner para RPG Tático.png".

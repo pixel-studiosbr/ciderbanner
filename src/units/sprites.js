@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SPRITE_H, TILE } from '../core/config.js';
 import { registerSprite, attachScene, occStats } from './occlusion.js';
 import { palette, onPrefs, flashScale } from '../ui/prefs.js';
+import { illustratedName } from './illustrated.js';
 import { motionForSheet } from './roster.js';   // R19 per-class motion profile (weight / body plan)   // OPTIONS hook (team palette, flash intensity)
 // Billboarded unit sprites from /sprites/<name>.{png,json} packed by tools/pack_sprites.py.
 // Atlas: 22 frames, row 0 = front view, row 1 = back view; every frame is registered on its own feet anchor.
@@ -11,7 +12,7 @@ import { motionForSheet } from './roster.js';   // R19 per-class motion profile 
 // Rendering: one shared texture per sheet with hand-built mip levels (each level is its own clean pixel-art render with a
 // 1-px outline), sampled with the "pixel-art anti-aliasing" trick (texel edges are exactly one screen pixel wide at any
 // magnification, mip chain for minification). No blur, no double scaling, hard alpha.
-export const POSE = { idle: 0, ready: 1, attack: 2, attack2: 3, cast: 4, recover: 5, idleB: 6, walk0: 7, walk1: 8, walk2: 9, walk3: 10 };
+export const POSE = { idle: 0, ready: 1, attack: 2, attack2: 3, cast: 4, recover: 5, idleB: 6, walk0: 7, walk1: 8, walk2: 9, walk3: 10, down: 11 };
 export const WALK = [POSE.walk0, POSE.walk1, POSE.walk2, POSE.walk3];
 const IDLE_PERIOD = 1.18;   // s — the two-frame breath cycle runs at ~0.85 Hz (the genre idles read at roughly this rate)
 // R11 KO: a fall with WEIGHT in three wall-clock beats (scaled by battle speed): the knees BUCKLE (squash down on
@@ -97,7 +98,9 @@ async function decodeLevels(name, levels) {
 export async function loadAtlas(name) {
   if (atlasCache.has(name)) return atlasCache.get(name);
   const p = (async () => {
-    const meta = await (await fetch(`./sprites/${name}.json`)).json();
+    const response = await fetch(`./sprites/${name}.json`);
+    if (!response.ok) throw new Error(`Sprite metadata HTTP ${response.status}: ${name}`);
+    const meta = await response.json();
     const { mips, bitmap } = await decodeLevels(name, meta.levels);
     const texture = new THREE.Texture(mips[0]); texture.mipmaps = mips; texture.generateMipmaps = false;
     texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.anisotropy = 1;
@@ -115,6 +118,19 @@ export async function loadAtlas(name) {
 // the placement loop still runs in roster order and still awaits, it just resolves from a warm cache. A sheet
 // that fails is swallowed HERE only so one bad name cannot cancel the batch — addUnit still awaits the same
 // rejected promise and still throws exactly where it does today.
+// Battle-only illustrated art. Uncovered classes and old saves keep the original atlas.
+export function battleAtlasName(unit) {
+  return illustratedName(unit) || unit.spriteName;
+}
+export async function loadBattleAtlas(unit) {
+  const name = battleAtlasName(unit);
+  const classic = typeof location !== 'undefined' && new URLSearchParams(location.search).get('sprites') === 'classic';
+  if (!classic && name !== unit.spriteName) {
+    try { return await loadAtlas(name); }
+    catch (error) { console.warn('Illustrated sprite unavailable; using original', name, error); }
+  }
+  return loadAtlas(unit.spriteName);
+}
 export function preloadAtlases(names) {
   return Promise.all([...new Set(names)].map((n) => loadAtlas(n).catch(() => null)));
 }
@@ -612,7 +628,7 @@ export class UnitSprite {
     this.stag = 0; this.stagT = 0; STAGGER.add(this);
     // R19: motion profile (roster.js motionForSheet) + turn-in-place state. A facing change used to be a one-frame pop;
     // it now plays a quick edge-on squeeze (the body narrows and opens out on the new side), the genre's turn read.
-    this.motion = motionForSheet(atlas.name); this.camYaw = 0; this._lastFacing = this.facing; this.turnAt = -1e9;
+    this.motion = motionForSheet(meta.originalClass || atlas.name); this.camYaw = 0; this._lastFacing = this.facing; this.turnAt = -1e9;
     registerSprite(this);
   }
   setFrame(row, col, mirror) {
@@ -687,7 +703,8 @@ export class UnitSprite {
     const rising = !this.ko && this.riseAt && (nowMs - this.riseAt) < KO_RISE_MS / this.koSpeed;
     if (!rising && this.riseAt) { this.riseAt = 0; if (this.pose === POSE.recover) this.pose = pose = POSE.idle; }
     const idleP = this.idlePeriod * (this.wounded ? 1.45 : 1);
-    if (this.ko || rising) pose = POSE.recover;
+    if (this.ko && this.meta.drawnKO && (nowMs - this.koAt) * this.koSpeed >= KO_BUCKLE_MS + KO_FALL_MS + KO_BOUNCE_MS) pose = POSE.down;
+    else if (this.ko || rising) pose = POSE.recover;
     else if (this.walk && M === 'float') pose = (this.t % idleP) < idleP * 0.5 ? POSE.idle : POSE.idleB;   // a ghost glides, it has no legs to scissor
     else if (this.walk) pose = this.walk.pose ? POSE[this.walk.pose] : WALK[((Math.floor(this.walk.phase * 4) % 4) + 4) % 4];
     else if (this.charging && (pose === POSE.idle || pose === POSE.idleB)) pose = POSE.cast;
@@ -718,7 +735,11 @@ export class UnitSprite {
       else if (el < KO_BUCKLE_MS + KO_FALL_MS) { const k = (el - KO_BUCKLE_MS) / KO_FALL_MS; e = k * k; sq = -0.13 * (1 - k); }
       else if (el < KO_BUCKLE_MS + KO_FALL_MS + KO_BOUNCE_MS) { const k = (el - KO_BUCKLE_MS - KO_FALL_MS) / KO_BOUNCE_MS; e = 1 - 0.09 * Math.sin(k * Math.PI); lift = 0.05 * Math.sin(k * Math.PI); }
       else e = 1;
-      this.koT = Math.min(1, el / (KO_BUCKLE_MS + KO_FALL_MS)); koPose(e, lift);
+      this.koT = Math.min(1, el / (KO_BUCKLE_MS + KO_FALL_MS));
+      // The cut-out is already lying down: do not rotate it a second time.
+      if (pose === POSE.down && this.meta.drawnKO) {
+        P.rotation.set(0, 0, 0); P.position.set(0, 0.04, 0);
+      } else koPose(e, lift);
       P.scale.set(1 - sq * 0.4, 1 + sq, 1);
       // countdown beat: a twitch (small lift) as the number ticks
       const beat = nowMs - this.koBeatAt; if (beat < 260) P.position.y += 0.05 * Math.sin(beat / 260 * Math.PI);
