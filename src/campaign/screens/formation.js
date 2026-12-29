@@ -1,3 +1,4 @@
+import { campaignArt } from '../kit.js';
 import { companyProfile, personalKit } from '../../game/company.js';
 import { ABILITIES } from '../../game/data.js';
 // Formation / party screen: pick up to five, change jobs, buy abilities with JP, and set the secondary skillset and
@@ -58,7 +59,7 @@ export async function show(el, arg, { go }) {
       <div class="fm-warn k-small"></div>
       <div class="fm-brief k-small"><span class="k-dim">${esc(b.blurb)}</span><span><span class="k-dim">Vitória:</span> ${esc(objectiveText(b).win)}${b.objective?.protect ? ` <span class="k-dim">&middot; Derrota:</span> ${esc(objectiveText(b).lose)}` : ''}</span></div>`;
     const list = body.querySelector('.fm-foelist');
-    for (const e of enemiesFor(sv, b)) { const r = h('div', 'fm-foe'); r.appendChild(portraitEl(PR.CLASSES[e.cls]?.sprite, 'k-portrait sm enemy', e.name[0])); r.appendChild(h('div', 'k-small', `<b>${esc(e.name)}</b><br><span class="k-dim">${esc(PR.className(e.cls))} Nv ${e.lvl}</span>`)); list.appendChild(r); }
+    for (const e of enemiesFor(sv, b)) { const r = h('div', 'fm-foe'); r.appendChild(portraitEl(campaignArt(e, PR.CLASSES[e.cls]?.sprite, 'B'), 'k-portrait sm enemy', e.name[0])); r.appendChild(h('div', 'k-small', `<b>${esc(e.name)}</b><br><span class="k-dim">${esc(PR.className(e.cls))} Nv ${e.lvl}</span>`)); list.appendChild(r); }
   }
 
   // ---- R15 (review15 P5): say what a casual player is never told. Unspent JP (something learnable right now) and a
@@ -128,8 +129,8 @@ export async function show(el, arg, { go }) {
     if (r === '__shop') { const a = adv; body.innerHTML = `<div class="fm-depart"><div class="k-disp">Intendente</div><div class="k-small">${a?.plan.length ? `${esc(gearLine(a))}.` : "A companhia usa o melhor equipamento que pode comprar."}</div><div class="k-small k-dim">${a?.plan.length ? `Compra e equipa as melhores melhorias acessíveis para os soldados mobilizados (${a.cost.toLocaleString('pt-BR')} florins). Você vê a lista e o custo antes de gastar.` : ''}</div></div>`; return; }
     if (!r) { body.innerHTML = `<div class="fm-depart"><div class="k-disp">Partir</div><div class="k-small">${sv.party.length ? `${sv.party.length} entrará em batalha em ${esc(b?.name || '')}.` : "Mobilize pelo menos uma unidade."}</div></div>`; return; }
     const s = PR.recordStats(r); const jp = r.jp?.[r.cls] ?? 0; const jlv = r.jobLv?.[r.cls] ?? 1;
-    const top = h('div', 'fm-top'); top.appendChild(portraitEl(PR.CLASSES[r.cls]?.sprite, 'k-portrait', r.name[0]));
-    const fig = h('div', 'fm-fig'); bodySprite(PR.CLASSES[r.cls]?.sprite).then((bs) => { if (bs) fig.innerHTML = `<img src="${bs.url}" style="height:${Math.min(120, bs.h * 1)}px">`; });
+    const top = h('div', 'fm-top'); top.appendChild(portraitEl(campaignArt(r, PR.CLASSES[r.cls]?.sprite), 'k-portrait', r.name[0]));
+    const fig = h('div', 'fm-fig'); bodySprite(campaignArt(r, PR.CLASSES[r.cls]?.sprite)).then((bs) => { if (bs) fig.innerHTML = `<img src="${bs.url}" style="height:${Math.min(120, bs.h * 1)}px">`; });
     top.appendChild(h('div', 'fm-id', `<div class="fm-name">${esc(r.name)}${r.hero ? "<span class=\"fm-hero\">Líder</span>" : ''}${inParty(r) ? "<span class=\"fm-dep\">Mobilizado</span>" : ''}</div>
       <div class="fm-job">${esc(PR.className(r.cls))} <span class="k-small k-dim">${esc(PR.CLASSES[r.cls]?.role || '')}</span></div>
       <div class="fm-lv k-small"><span>Nv <b>${r.lvl}</b></span><span>Nível de classe <b>${jlv}</b></span><span>JP <b class="k-blue">${jp}</b></span><span>Determinação <b>${r.brv}</b></span></div>
@@ -155,7 +156,7 @@ export async function show(el, arg, { go }) {
   const cycleDiff = (d = 1) => {
     const i = DIFFICULTIES.findIndex((x) => x.id === prefs().difficulty); const n = DIFFICULTIES[(Math.max(0, i) + d + DIFFICULTIES.length) % DIFFICULTIES.length];
     setPrefs({ difficulty: n.id }); sfx('cursor');
-    if (foeW) { const keep = foeW.querySelector('.fm-foelist'); keep.innerHTML = ''; for (const e of enemiesFor(sv, b)) { const r = h('div', 'fm-foe'); r.appendChild(portraitEl(PR.CLASSES[e.cls]?.sprite, 'k-portrait sm enemy', e.name[0])); r.appendChild(h('div', 'k-small', `<b>${esc(e.name)}</b><br><span class="k-dim">${esc(PR.className(e.cls))} Nv ${e.lvl}</span>`)); keep.appendChild(r); }
+    if (foeW) { const keep = foeW.querySelector('.fm-foelist'); keep.innerHTML = ''; for (const e of enemiesFor(sv, b)) { const r = h('div', 'fm-foe'); r.appendChild(portraitEl(campaignArt(e, PR.CLASSES[e.cls]?.sprite, 'B'), 'k-portrait sm enemy', e.name[0])); r.appendChild(h('div', 'k-small', `<b>${esc(e.name)}</b><br><span class="k-dim">${esc(PR.className(e.cls))} Nv ${e.lvl}</span>`)); keep.appendChild(r); }
       foeW.querySelector('.fm-foelv').textContent = `Nível inimigo ${recLevel(sv, b)}`; }
     const keep = rsel; buildRoster(); rm.set(keep);
   };
@@ -168,7 +169,7 @@ export async function show(el, arg, { go }) {
     const body = rosterW.querySelector('.k-body'); body.innerHTML = '';
     rm = menu(body, items, { sel: rsel, cls: 'fm-list', keys: false, onMove: (it, i) => { rsel = i; drawUnit(it.r || (it.id === '__diff' || it.id === '__shop' || it.id === '__learn' ? it.id : null)); }, onPick: (it) => pickRoster(it) });
     // portraits beside names
-    rm.el.querySelectorAll('.k-item').forEach((row, i) => { const it = items[i]; if (it.r) row.prepend(portraitEl(PR.CLASSES[it.r.cls]?.sprite, 'k-portrait fm-mini', it.r.name[0]));
+    rm.el.querySelectorAll('.k-item').forEach((row, i) => { const it = items[i]; if (it.r) row.prepend(portraitEl(campaignArt(it.r, PR.CLASSES[it.r.cls]?.sprite), 'k-portrait fm-mini', it.r.name[0]));
       // the deploy box is a real control for the mouse too (keyboard: Left/Right)
       const tk = row.querySelector('.tick'); if (tk && it.r) { tk.title = ''; tk.addEventListener('click', (e) => { e.stopPropagation(); if (mode !== 'roster') return; rm.set(i); if (toggle(it.r)) { sfx('confirm'); refresh(it.r); } }); } });
     drawHead(); drawWarn();

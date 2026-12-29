@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HSTEP } from '../core/config.js';
+import { surfaceY } from '../core/config.js';
 import { palette, onPrefs } from './prefs.js';
 // In-world tile fields and markers in the genre idiom:
 //  - move range: blue wash, targets: red wash (07/08/17), AoE: orange, active tile: pale square (54)
@@ -198,7 +198,7 @@ export class TileOverlay {
   // facing: 0 = +z, 1 = +x, 2 = -z, 3 = -x (rules.facingFrom). f == null hides the arrows.
   showFacing(x, z, f, lift = 0) {
     if (f == null) { this.facingGroup.visible = false; return; }
-    const y = this.map.at(x, z).h * HSTEP + 0.06 + lift; const D = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const y = surfaceY(this.map.at(x, z)) + 0.06 + lift; const D = [[0, 1], [1, 0], [0, -1], [-1, 0]];
     this.arrows.forEach((m, i) => {
       const [dx, dz] = D[i]; m.position.set(x + 0.5 + dx * 0.78, y, z + 0.5 + dz * 0.78);
       m.rotation.set(0, Math.atan2(dx, dz) + Math.PI, 0);
@@ -221,7 +221,7 @@ export class TileOverlay {
       const a = c.target || c.tiles[0]; if (!a || !this.validTile(a.x, a.z)) continue;
       const tex = canvasTexture(96, 64, (g, w, h) => drawTag(g, w, h, String(Math.max(0, c.left))));
       const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, toneMapped: false, depthTest: true, depthWrite: false, color: 0xe6d0ff }));
-      tag.scale.set(0.5, 0.34, 1); tag.renderOrder = 59; tag.position.set(a.x + 0.5, this.map.at(a.x, a.z).h * HSTEP + 0.55, a.z + 0.5); this.chargeGroup.add(tag);
+      tag.scale.set(0.5, 0.34, 1); tag.renderOrder = 59; tag.position.set(a.x + 0.5, surfaceY(this.map.at(a.x, a.z)) + 0.55, a.z + 0.5); this.chargeGroup.add(tag);
     }
   }
   // ROUND-6: polygonOffset (-4,-4) is GONE. With a ground plane's depth slope the factor term reached
@@ -233,7 +233,7 @@ export class TileOverlay {
   // transparently depth-tested; that is enough to beat z-fighting without lying about occlusion.
   mat(color, opacity, map = null) { return new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity, depthWrite: false, toneMapped: false }); }
   validTile(x, z) { if (!Number.isInteger(x) || !Number.isInteger(z)) return false; const t = this.map.at(x, z); return !!t && !t.void && Number.isFinite(t.h); }
-  place(mesh, x, z, lift = 0.03) { mesh.position.set(x + 0.5, this.map.at(x, z).h * HSTEP + lift, z + 0.5); }
+  place(mesh, x, z, lift = 0.03) { mesh.position.set(x + 0.5, surfaceY(this.map.at(x, z)) + lift, z + 0.5); }
   clear() { this.group.clear(); this.activeTile = null; this.tag.visible = false; }
   // R15 wow #4: the threat heatmap (player.js, V). Its own group, like the charges, so clear() on every menu step keeps
   // it: tiles one foe can strike next turn in the strike tint, two or more in the threat tint. null hides it.
@@ -291,7 +291,7 @@ export class TileOverlay {
     const s = u && b.spriteOf?.(u);
     const bob = Math.sin(this.t * 3) * 0.03;
     if (s?.root) this.tag.position.set(s.root.position.x, s.root.position.y + (s.heightUnits || 1.74) + 0.26 + bob, s.root.position.z);
-    else this.tag.position.set(a.x + 0.5, this.map.at(a.x, a.z).h * HSTEP + 1.98 + bob, a.z + 0.5);
+    else this.tag.position.set(a.x + 0.5, surfaceY(this.map.at(a.x, a.z)) + 1.98 + bob, a.z + 0.5);
   }
   update(dt) {
     this.t += dt; const p = 0.5 + 0.5 * Math.sin(this.t * 3.2);

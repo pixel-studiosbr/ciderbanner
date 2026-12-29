@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { activeMood, moodProps } from '../render/lighting.js';
-import { HSTEP } from '../core/config.js';
+import { HSTEP, DECK_LIFT } from '../core/config.js';
 import { tex } from './textures.js';
 
 // Battlefield props: procedural architecture (houses, stairs, walls, bridges, fences) built from the painted
@@ -625,7 +625,7 @@ function deck(p, map) {
   const along = p.dir === 'x';
   const len = p.len || 1, across = p.w || 1;
   const y = (p.h || 0) * HSTEP;                 // water tile top
-  const top = y + 0.05, th = 0.13;              // deck surface, just proud of the water
+  const top = y + DECK_LIFT, th = 0.13;              // deck surface, just proud of the water
   const lx = along ? len : across, lz = along ? across : len;      // deck extent in tiles
   const cx = p.x + lx / 2, cz = p.z + lz / 2;
   const stoneStyle = p.style !== 'wood';

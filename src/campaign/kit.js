@@ -1,3 +1,4 @@
+import { illustratedName } from '../units/illustrated.js';
 // Small DOM kit for the campaign screens: classic-style windows and menus with the glove cursor, a keyboard focus stack,
 // fades, portraits cropped from the unit sheets, and the audio hooks (audio module if it exports them, a tiny
 // built-in blip synth otherwise). No three.js here, so the shell loads in a fraction of the battle's time.
@@ -88,6 +89,10 @@ export async function fadeIn(ms = 420) { const f = fadeEl(); f.classList.add('on
 export async function navigate(url, ms = 420) { blockKeys(true); await fadeOut(ms); location.href = url; }
 
 // ---------------------------------------------------------------- sprites & portraits
+export function campaignArt(record, spriteName, team = 'A') {
+  if (new URLSearchParams(location.search).get('sprites') === 'classic') return spriteName;
+  return illustratedName({ ...record, team, spriteName }) || spriteName;
+}
 const sheetCache = new Map();
 async function sheet(name) {
   if (!sheetCache.has(name)) sheetCache.set(name, (async () => {

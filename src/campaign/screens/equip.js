@@ -1,3 +1,4 @@
+import { campaignArt } from '../kit.js';
 // Equip window (Formation -> unit -> Equip): the genre's equipment screen. Left, the five slots with what is worn; below
 // them, the company chest filtered to what fits the chosen slot; right, the unit's stats with a live compare column
 // (green = better, red = worse) for whatever the cursor is on, the gear's traits, and the item's description.
@@ -40,7 +41,7 @@ export function openEquip(host, { sv, list, index = 0, save, onClose, onSwap }) 
 
   const head = () => {
     const b = statW.querySelector('.k-body'); b.innerHTML = '';
-    const top = h('div', 'eq-top'); top.appendChild(portraitEl(PR.CLASSES[r.cls]?.sprite, 'k-portrait md', r.name[0]));
+    const top = h('div', 'eq-top'); top.appendChild(portraitEl(campaignArt(r, PR.CLASSES[r.cls]?.sprite), 'k-portrait md', r.name[0]));
     top.appendChild(h('div', 'eq-id', `<div class="eq-name">${esc(r.name)}</div><div class="k-small">${esc(PR.className(r.cls))} &middot; Nv ${r.lvl}</div>
       <div class="k-small k-dim eq-sw">${list.length > 1 ? "<kbd>Q</kbd><kbd>E</kbd> Alterar unit" : ''}</div>`));
     b.appendChild(top); b.appendChild(h('div', 'eq-cmpwrap')); b.appendChild(h('div', 'eq-traits')); b.appendChild(h('div', 'eq-sum k-small')); b.appendChild(h('div', 'eq-desc k-small'));

@@ -43,6 +43,9 @@ export function portraitSheet(x) {
 
 /** URL of the packed portrait (size 96 or 48; anything <= 48 picks the 48) or null when there is none. */
 export function portraitUrl(sheetOrClass, size = 96) {
+  if (typeof sheetOrClass === 'string' && /^illustrated\/[a-z_]+$/.test(sheetOrClass)) {
+    return BASE + 'portraits/' + sheetOrClass + (size <= 48 ? '@48' : '') + '.png';
+  }
   if (sheetOrClass && typeof sheetOrClass === 'object') {
     const art = illustratedName(sheetOrClass);
     if (art && new URLSearchParams(globalThis.location?.search).get('sprites') !== 'classic') {

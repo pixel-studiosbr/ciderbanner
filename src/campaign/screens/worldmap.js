@@ -1,3 +1,4 @@
+import { campaignArt } from '../kit.js';
 // Chapter world map: the painted realm with battle nodes joined by inked roads, the company's banner-bearer standing
 // where it last fought, a glove cursor, the node card, and the command window. Arrows hop between nodes spatially.
 import './worldmap-fix.css';
@@ -67,7 +68,7 @@ export async function show(el, arg, { go }) {
   // ---- the banner-bearer token ----
   const tok = h('div', 'wm-token'); layer.appendChild(tok);
   const leader = partyRecords(sv)[0] || sv.roster[0];
-  bodySprite(CLASSES[leader.cls]?.sprite).then((b) => { if (!b) return; const hh = 58; tok.innerHTML = `<img src="${b.url}" style="height:${hh}px;width:${Math.round(b.w * hh / b.h)}px">`; });
+  bodySprite(campaignArt(leader, CLASSES[leader.cls]?.sprite)).then((b) => { if (!b) return; const hh = 58; tok.innerHTML = `<img src="${b.url}" style="height:${hh}px;width:${Math.round(b.w * hh / b.h)}px">`; });
   const place = (n) => { const p = pos(n); tok.style.left = `${p.x}%`; tok.style.top = `${p.y}%`; };
   place(byId[sv.at] || nodes.find((n) => n.kind === 'road') || nodes.find((n) => n.kind === 'town') || nodes[0] || TOWN);
   const glove = h('div', 'wm-glove'); layer.appendChild(glove);
@@ -103,7 +104,7 @@ export async function show(el, arg, { go }) {
     body.innerHTML = `<div class="wm-cname">${esc(n.name)}</div><div class="k-small wm-ctype"><span>${tag}</span><span class="lv">Nível inimigo ${recLevel(sv, n)}</span></div>
       <div class="k-small wm-cdesc">${esc(n.blurb)}</div><div class="wm-foes"></div>`;
     const f = body.querySelector('.wm-foes');
-    for (const e of foes) { const p = portraitEl(CLASSES[e.cls]?.sprite, 'k-portrait sm enemy', e.name[0]); p.title = `${e.name} (${className(e.cls)} Lv ${e.lvl})`; f.appendChild(p); }
+    for (const e of foes) { const p = portraitEl(campaignArt(e, CLASSES[e.cls]?.sprite, 'B'), 'k-portrait sm enemy', e.name[0]); p.title = `${e.name} (${className(e.cls)} Lv ${e.lvl})`; f.appendChild(p); }
   };
   const select = (i, hover = false) => {
     if (i === sel && els[sel].classList.contains('sel')) return; els[sel]?.classList.remove('sel'); sel = i; dest.value = String(i); els[i].classList.add('sel');

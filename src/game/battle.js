@@ -1,6 +1,6 @@
 import { personalKit } from './company.js';
 import * as THREE from 'three';
-import { HSTEP } from '../core/config.js';
+import { surfaceY } from '../core/config.js';
 import { ABILITIES, CLASSES, STATUS, REACTIONS, Engine, KO_TURNS, stat, facingFrom, effectTiles, isRanged, weaponOf } from './rules.js';
 import { TeamEngine } from './team-engine.js';
 import { decide } from './ai.js';
@@ -71,7 +71,7 @@ export class Battle {
   on(evt, fn) { if (!this.listeners.has(evt)) this.listeners.set(evt, []); this.listeners.get(evt).push(fn); return () => this.off(evt, fn); }
   off(evt, fn) { const l = this.listeners.get(evt); if (l) l.splice(l.indexOf(fn), 1); }
   emit(evt, data) { for (const fn of this.listeners.get(evt) || []) { try { fn(data); } catch (e) { console.error('listener', evt, e); } } }
-  worldPos(x, z, lift = 0) { return new THREE.Vector3(x + 0.5, this.map.at(x, z).h * HSTEP + lift, z + 0.5); }
+  worldPos(x, z, lift = 0) { return new THREE.Vector3(x + 0.5, surfaceY(this.map.at(x, z)) + lift, z + 0.5); }
   async addUnit(team, cls, x, z, name, opts) {
     const u = this.engine.addUnit(team, cls, x, z, name, opts);
     const atlas = await loadUnitAtlas(u); const s = new UnitSprite(atlas, { height: u.height ? u.height : undefined });

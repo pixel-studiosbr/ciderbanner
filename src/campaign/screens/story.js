@@ -1,3 +1,4 @@
+import { campaignArt } from '../kit.js';
 // Story scene: the location's battle map as the stage (a still of the diorama, slow pan), a title card, the speaker
 // standing tall at the side of the frame (the listener dimmed opposite), then dialogue windows with portraits and a
 // typewriter. Enter / click advances (first press completes the line), Esc skips the scene.
@@ -62,7 +63,7 @@ export async function show(el, arg, { go }) {
     if (f.dataset.who !== who) {
       f.dataset.who = who; f.classList.remove('in');
       const cls = sv?.roster?.find((r) => r.key === who)?.cls || c.cls;
-      bodySprite(CLASSES[cls]?.sprite || cls).then((s) => { if (!s || f.dataset.who !== who) return; f.src = s.url; void f.offsetWidth; f.classList.add('in'); });
+      bodySprite(campaignArt({key: who, name: c.name}, CLASSES[cls]?.sprite || cls, c.foe ? 'B' : 'A')).then((s) => { if (!s || f.dataset.who !== who) return; f.src = s.url; void f.offsetWidth; f.classList.add('in'); });
     } else if (lastWho !== who) { f.classList.remove('talk'); void f.offsetWidth; f.classList.add('talk'); }
     lastWho = who;
   };
@@ -87,7 +88,7 @@ export async function show(el, arg, { go }) {
     box.remove(); for (const f of Object.values(figs)) f.classList.remove('in'); card.classList.remove('in');
     host.appendChild(wrap); audio().then((m) => m?.uiSfx?.('levelup'));
     const line = wrap.querySelector('.st2-line'); const who = (party.length ? party : roster).slice(0, 6);
-    who.forEach((r, n) => { bodySprite(CLASSES[r.cls]?.sprite || r.cls).then((s) => { if (!s) return; const im = new Image(); im.src = s.url; im.style.animationDelay = `${0.4 + n * 0.14}s`; im.title = r.name; line.appendChild(im); }); });
+    who.forEach((r, n) => { bodySprite(campaignArt(r, CLASSES[r.cls]?.sprite || r.cls)).then((s) => { if (!s) return; const im = new Image(); im.src = s.url; im.style.animationDelay = `${0.4 + n * 0.14}s`; im.title = r.name; line.appendChild(im); }); });
     await sleep(900);
     await new Promise((r) => { cardNext = r; setTimeout(r, 30000); });
     cardNext = null; sfx('confirm');
@@ -100,7 +101,7 @@ function say(box, [who, text], onDone) {
   const foe = !!c.foe;
   box.className = `st-box k-win${narr ? ' narr slate' : ''}${foe ? ' foe' : ''}`;
   box.innerHTML = `${narr ? '' : `<div class="k-tab${foe ? ' foe' : ''}">${esc(c.name)}</div>`}<div class="st-txt"></div><i class="st-more"></i>`;
-  if (!narr) { const p = portraitEl(CLASSES[c.cls]?.sprite, `k-portrait st-face${foe ? ' enemy' : ''}`, c.name[0]); box.prepend(p); }
+  if (!narr) { const p = portraitEl(campaignArt({key: who, name: c.name}, CLASSES[c.cls]?.sprite, foe ? 'B' : 'A'), `k-portrait st-face${foe ? ' enemy' : ''}`, c.name[0]); box.prepend(p); }
   // restart the window's entry animation for each line
   box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
   const t = box.querySelector('.st-txt'); let n = 0; let timer = 0; let fin = false;

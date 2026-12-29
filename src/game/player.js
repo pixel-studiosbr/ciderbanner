@@ -120,18 +120,16 @@ export class PlayerController {
     // During targeting, a click on the visible body of a valid unit should select its feet, not the tile behind its head.
     // Never do this during movement: a destination is always picked from the actual board surface.
     const bodyTargets = this.pickMode === 'target' ? this.validPick : ((this.battle.engine.teamTurns || prefs().fluid) && this.quickBoard && this.busyTurn && this.battle.engine.canAct(this.busyTurn) ? this.quickAttackSet : null);
-    if (bodyTargets) {
+    if (bodyTargets?.size && this.pickMode !== 'move') {
       let nearest = Infinity;
       for (const u of this.battle.units) {
         if (u.removed || u.airborne || !bodyTargets.has(`${u.x},${u.z}`)) continue;
         const s = this.battle.spriteOf(u); if (!s?.mesh || !s.root.visible) continue;
         s.root.updateWorldMatrix(true, true);
-        const f = s.meta.frames[s.frame]; if (!f) continue;
+        if (!s.mesh.visible || !s.meta.frames[s.frame]) continue;
         for (const h of this.ray.intersectObject(s.mesh, false)) {
           if (!h.uv || h.distance >= nearest) continue;
-          const px = h.uv.x * f.w, py = h.uv.y * f.h;
-          const cw = s.meta.coreW || s.meta.bodyW || f.w * 0.6, ch = s.meta.coreH || s.meta.bodyH || f.h * 0.7;
-          if (Math.abs(px - f.ax) > cw * 0.60 || py < f.ay || py > f.ay + ch * 1.05) continue;
+          if (!s.containsPixel(h.uv)) continue;
           nearest = h.distance; tile = { x: u.x, z: u.z };
         }
       }

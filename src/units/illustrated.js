@@ -20,8 +20,9 @@ const ENEMY_ART = Object.freeze({
   '35_blood_knight': 'black_knight'
 });
 export function illustratedName(unit) {
-  if (unit.team === 'A' && Object.hasOwn(HERO_ART, unit.companyKey || '') &&
-      HERO_ART[unit.companyKey] === unit.spriteName) return ROOT + unit.companyKey;
+  const key = unit.companyKey || unit.key || unit.name?.trim().toLowerCase();
+  if (unit.team === 'A' && Object.hasOwn(HERO_ART, key) &&
+      HERO_ART[key] === unit.spriteName) return ROOT + key;
   if (unit.team !== 'B') return null;
   // Vau do Wend: red-clad bandits are distinct from armoured Crown troops.
   const name = unit.name || '';

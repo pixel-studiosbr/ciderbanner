@@ -108,6 +108,23 @@ export async function loadUnitAtlas(unit) {
   return loadAtlas(unit.spriteName);
 }
 
+// Keep a compact silhouette after the GPU upload releases the source bitmaps.
+function hitMask(image, flipped) {
+  const canvas = document.createElement('canvas');
+  const width = canvas.width = Math.ceil(image.width / 4);
+  const height = canvas.height = Math.ceil(image.height / 4);
+  const g = canvas.getContext('2d');
+  if (flipped) {
+    g.translate(0, height);
+    g.scale(1, -1);
+  }
+  g.drawImage(image, 0, 0, width, height);
+  const pixels = g.getImageData(0, 0, width, height).data;
+  const mask = new Uint8Array(width * height);
+  for (let i = 0; i < mask.length; i++) mask[i] = pixels[i * 4 + 3];
+  return { mask, width, height };
+}
+
 export async function loadAtlas(name) {
   if (atlasCache.has(name)) return atlasCache.get(name);
   const p = (async () => {
@@ -118,7 +135,7 @@ export async function loadAtlas(name) {
     texture.colorSpace = THREE.SRGBColorSpace; texture.premultiplyAlpha = false; texture.flipY = !bitmap; texture.needsUpdate = true;
     texture.userData.size = [meta.levels[0].w, meta.levels[0].h];   // image dims survive the bitmaps being closed
     if (bitmap) texture.onUpdate = () => { texture.onUpdate = null; for (const m of mips) m.close?.(); texture.mipmaps = []; texture.image = { width: meta.levels[0].w, height: meta.levels[0].h }; };
-    return { meta, texture, name };
+    return { meta, texture, name, hit: hitMask(mips[0], bitmap) };
   })();
   atlasCache.set(name, p); return p;
 }
@@ -596,7 +613,8 @@ export class UnitSprite {
     // 1.8-tile wyrm back to human size and undo the packer's scale hierarchy.
     const silTex = meta.silW || meta.coreW || meta.bodyW;
     const silBudget = meta.silBudget || TILE;
-    this.k = Math.min(this.heightUnits / meta.refH, silBudget / silTex);
+    const readability = this.heightUnits <= 1.6 ? 1.13 : 1;
+    this.k = Math.min(this.heightUnits / meta.refH, silBudget / silTex) * readability;
     const geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, 0.5, 0); // pivot at the feet
     this.material = makeMaterial(texture, (meta.ppuLegacy || meta.ppu || 46) / (meta.ppu || 46)); this.u = this.material.userData.u;
     this.mesh = new THREE.Mesh(geo, this.material); this.mesh.castShadow = false; this.mesh.receiveShadow = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 10;
@@ -645,6 +663,13 @@ export class UnitSprite {
     // it now plays a quick edge-on squeeze (the body narrows and opens out on the new side), the genre's turn read.
     this.motion = motionForSheet(meta.originalClass || atlas.name); this.camYaw = 0; this._lastFacing = this.facing; this.turnAt = -1e9;
     registerSprite(this);
+  }
+  containsPixel(uv) {
+    const { mask, width, height } = this.atlas.hit;
+    const f = this.meta.frames[this.frame];
+    const x = Math.floor((f.x + uv.x * f.w) * width / this.meta.atlasW);
+    const y = Math.floor((f.y + (1 - uv.y) * f.h) * height / this.meta.atlasH);
+    return mask[y * width + x] >= 96;
   }
   setFrame(row, col, mirror) {
     const { meta } = this; const i = row * meta.cols + col; const f = meta.frames[i]; if (!f) return;

@@ -60,7 +60,9 @@ export function createLandscape(source, { compact = false } = {}) {
     if(!t.void)continue;
     const n=nearest[t.z][t.x], near=n?.t, adj=dirs.map(([dx,dz])=>source.at(t.x+dx,t.z+dz)).filter(a=>a&&!a.void);
     const landAdj=adj.filter(a=>!a.water), waterAdj=adj.filter(a=>a.water);
-    let h=Math.min(Number.isFinite(t.h)?t.h:minLand, (near?.h??minLand)-2, minLand+1);
+    // Carry ridges through empty border cells instead of dropping to the valley floor.
+    const shoulder = (near?.h ?? minLand) - 2 - Math.floor((n?.d ?? 1) / 2);
+    let h = t.extension ? shoulder : Math.min(shoulder, minLand + 1);
     if(landAdj.length)h=Math.min(h,...landAdj.map(a=>a.h-2));
     // Shore banks can meet the real water surface; they must never cover an
     // adjacent original tile or bridge deck. Height is visual only.
@@ -68,7 +70,7 @@ export function createLandscape(source, { compact = false } = {}) {
       h=Math.min(...waterAdj.map(a=>a.h));
       if(landAdj.length)h=Math.min(h,...landAdj.map(a=>a.h-1));
     }
-    h=clamp(Math.round(h),floorH+1,minLand+1);
+    h=clamp(Math.round(h),floorH+1,Math.max(floorH+1, shoulder));
     core[t.z][t.x]=scenic(t.x,t.z,h,material(t.x,t.z,near,(near?.h??h)-h),n?.d??3,{insideVoid:true});
   }
   const tiles=Array.from({length:depth},(_,iz)=>Array.from({length:width},(_,ix)=>{
@@ -79,7 +81,16 @@ export function createLandscape(source, { compact = false } = {}) {
     // normal (no flooding of the corners or extension of flooded interior pits).
     if(!indoor&&edge?.water&&!(dx&&dz))return scenic(x,z,edge.h,'w',d,{river:true});
     const u=clamp(1-d/pad,0,1);
-    const edgeH=edge?.water?edge.h:edge?.h??minLand;
+    // Smooth the profile along the rim so one rock cannot draw a long ridge.
+    const alongX = dz > dx;
+    const samples = [];
+    const radius = Math.min(4, Math.ceil(d / 2));
+    for (let i = -radius; i <= radius; i++) {
+      const cell = core[cz + (alongX ? 0 : i)]?.[cx + (alongX ? i : 0)];
+      if (cell) samples.push(cell.h);
+    }
+    const mean = samples.reduce((sum, h) => sum + h, 0) / samples.length;
+    const edgeH = Math.min(edge.h, mean + Math.max(0, 3 - d));
     // Step down gradually into the surrounding valley; never produce an
     // elevated terrain wall immediately outside the playable border.
     const hill= indoor?0:Math.round((noise(x,z,6,29)-.35)*3*Math.sin(Math.PI*u));
@@ -103,17 +114,17 @@ export function createLandscape(source, { compact = false } = {}) {
     const candidates=[];
     for(const row of tiles)for(const t of row){
       if(!t.scenery||t.water||t.scenicDistance<2||t.scenicDistance>7)continue;
-      if(hash(t.x,t.z,91)>.095)continue;
+      if(hash(t.x,t.z,91) > (noise(t.x,t.z,4,41) > .45 ? .42 : .10))continue;
       const n=dirs.map(([dx,dz])=>at(t.x+dx,t.z+dz));
       if(n.some(a=>!a||a.water||Math.abs(a.h-t.h)>2||!a.scenery))continue;
       candidates.push(t);
     }
     candidates.sort((a,b)=>hash(a.x,a.z,171)-hash(b.x,b.z,171));
     for(const t of candidates){
-      if(decor.length>=(compact?12:26))break;
-      if(decor.some(p=>Math.hypot(p.x-t.x-.5,p.z-t.z-.5)<2.4))continue;
+      if(decor.length>=(compact?12:40))break;
+      if(decor.some(p=>Math.hypot(p.x-t.x-.5,p.z-t.z-.5)<1.65))continue;
       const n=hash(t.x,t.z,67);
-      const type=desert||industrial||ash||t.t==='r'?'rock_small': cold?(n<.42?'rock_small':'pine'):(n<.23?'rock_small':n<.63?'bush':'pine');
+      const type=desert||industrial||ash||t.t==='r'?'rock_small': cold?(n<.42?'rock_small':'pine'):(n<.16?'rock_small':n<.45?'bush':n<.75?'oak':'pine');
       decor.push({type,x:t.x+.5,z:t.z+.5,scenicOnly:true,scale:t.insideVoid ? .65 : .77});
     }
   }

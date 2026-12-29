@@ -1,3 +1,4 @@
+import { campaignArt } from '../kit.js';
 // Battle-map scene player: runs a STAGE script (src/campaign/data.js) with the real units on the loaded map -- walks
 // (units/anim.js walkPath, the same stride the battle uses), facing, emote bubbles, camera moves, the genre dialogue windows
 // anchored to the speaker, the boss nameplate, recruit banners, flashes and the finale tableau. Also plays the short
@@ -349,7 +350,7 @@ export class Stage {
     if (this._plate && !this._plate.classList.contains('dock')) this._plate.classList.add('dock', this.mode === 'scene' ? 'lb' : 'nb');
     const box = h('div', `k-win sg-say${foe ? ' foe' : ''}${bark ? ' bark' : ''}${sprite ? '' : ' noface'}`);
     box.innerHTML = `<div class="k-tab">${esc(a?.u?.name && a.u.team === 'B' ? a.u.name : c.name)}</div><div class="sg-txt"></div><i class="sg-more"></i><i class="sg-tail"></i>`;
-    if (sprite) box.prepend(portraitEl(sprite, `k-portrait${foe ? ' enemy' : ''}`, (c.name || '?')[0]));
+    if (sprite) box.prepend(portraitEl(campaignArt(a?.u || { key: who, name: c.name }, sprite, foe ? 'B' : 'A'), `k-portrait${foe ? ' enemy' : ''}`, (c.name || '?')[0]));
     this.root.appendChild(box); const off = this.anchor(box, a && (this.alive(a) || a.u?.ko) ? a : null);
     // the battle's roof cutaway opens around battle.active: between turns (always, here) the speaker borrows it
     const prevAct = this.b.active; if (a?.u && !a.u.removed) this.b.active = a.u;
@@ -387,7 +388,7 @@ export class Stage {
   async join(who) {
     if (this.skipping) return; const c = CAST[who]; const r = this.rec(who); const cls = r?.cls || c?.cls;
     const el = h('div', 'k-win sg-join', `<div><small>Novo companheiro</small><div class="t">${esc(c?.name || who)} entrou!</div></div>`);
-    if (cls) el.prepend(portraitEl(CLASSES[cls]?.sprite || spriteFor(cls), 'k-portrait', (c?.name || '?')[0]));
+    if (cls) el.prepend(portraitEl(campaignArt({ key: who }, CLASSES[cls]?.sprite || spriteFor(cls)), 'k-portrait', (c?.name || '?')[0]));
     this.root.appendChild(el); sting('join'); const a = this.actor(who); if (a) this.b.vfx?.play?.('buff', a.s.root.position.clone(), a.s.root.position.clone());
     await this.waitAdvance(this.auto ? 2200 : window.__STAGE_HOLD__ ? 0 : 2600); el.classList.add('out'); setTimeout(() => el.remove(), 320);
   }

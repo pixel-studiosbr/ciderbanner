@@ -50,7 +50,7 @@ const precompile = (root) => { if (q.get('precompile') === 'off') return; try { 
 precompile(terrain); mark('terrain');
 
 const roster = camp ? camp.roster : { A: ['knight', 'archer', 'sorcerer', 'cleric', 'wyrmlancer'], B: ['ninja', 'chronomancer', 'apothecary', 'skeleton', 'wyrm'] };
-const names = camp ? camp.names : { A: ['Aldric', 'Seren', 'Tobin', 'Ysolde', 'Orran'], B: ['Corvina', 'Malquor', 'Ludovic', "Andarilho de Ossos", "Dragão-serpente"] };
+const names = camp ? camp.names : { A: ['Aldric', 'Tobin', 'Ysolde', 'Seren', 'Brannoc'], B: ['Corvina', 'Malquor', 'Ludovic', "Andarilho de Ossos", "Dragão-serpente"] };
 // --- boot I/O: every independent fetch is STARTED here and awaited below, in the old order ---------------------
 // The props manifest, the ten sprite sheets and the optional modules share nothing, but the old boot awaited them
 // in a chain: props, then one atlas per unit inside the placement loop (battle.addUnit awaits loadAtlas before the
@@ -96,13 +96,28 @@ const ctx = { battle, camera, ui, overlay, vfx, scene, renderer, pipeline, light
 for (const [path, p] of optionalP) { try { const m = await p; await m?.init?.(ctx); } catch (e) { console.error('optional module failed', path, e); } }
 // Explicit camera control in the new tactical mode. Narrative scenes retain their own camera.
 if (battle.engine.teamTurns && camera.tacticalStable) {
-  camera.manualBattle = true; camera.setFrame({focusY:.5,top:.04,bottom:.04,chrome:[]}); camera.setZoom(1); camera.lookAt(camera.fitCenter(), true);
+  camera.manualBattle = true;
+  camera.setFrame({focusY:.47, top:.04, bottom:.04, chrome:[]});
+  camera.setZoom(1);
+  const focus = new THREE.Vector3();
+  const units = battle.units.map(u => battle.worldPos(u.x, u.z, .65));
+  for (const pos of units) focus.add(pos);
+  if (units.length) focus.divideScalar(units.length);
+  else focus.copy(camera.fitCenter());
+  camera.lookAt(focus, true);
+  let zoom = 1.65;
+  for (const position of units) {
+    const point = camera.frameFraction(position);
+    zoom = Math.min(zoom, .37 / Math.abs(point.x - .5), .28 / Math.abs(point.y - .47));
+  }
+  camera.setZoom(Math.max(1, zoom));
+  camera.snap();
   const bar=document.createElement('div');bar.className='tac-camera-tools';
   const toggle=document.createElement('button');toggle.type='button';toggle.className='hud-camera-toggle';toggle.textContent='Câmera ▾';toggle.setAttribute('aria-expanded','false');
   const controls=document.createElement('div');controls.className='hud-camera-panel';controls.hidden=true;
   toggle.addEventListener('click',()=>{controls.hidden=!controls.hidden;toggle.setAttribute('aria-expanded',String(!controls.hidden));toggle.textContent=controls.hidden?'Câmera ▾':'Câmera ▴';});bar.append(toggle,controls);
   for(const [label,title,fn] of [
-    ['⌖','Focar unidade',()=>{const u=battle.active;if(u)camera.lookAt(battle.worldPos(u.x,u.z,.5));}],
+    ['⌖','Focar unidade',()=>{const u=battle.active;if(u){camera.setZoom(Math.max(1.7,camera.targetZoom));camera.lookAt(battle.worldPos(u.x,u.z,.5));}}],
     ['▣','Visão geral',()=>{camera.setZoom(1);camera.lookAt(camera.fitCenter());}],
     ['↶','Girar esquerda (Q)',()=>camera.rotate(2)],
     ['↷','Girar direita (E)',()=>camera.rotate(-2)],

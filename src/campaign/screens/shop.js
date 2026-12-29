@@ -1,3 +1,4 @@
+import { campaignArt } from '../kit.js';
 // Town shop (world map -> town -> Shop): the genre's Buy / Sell counter. The item list is filtered by category tabs
 // (Left/Right or Q/E, or click), each row shows the icon, price and how many the company owns (chest + worn); the
 // Fitting window beside it shows, for every soldier, whether they can wear the item and what it would change
@@ -95,7 +96,7 @@ export async function show(el, arg, { go }) {
     const it = ITEMS[id]; const slot = slotOf(it);
     const party = new Set(sv.party); const recs = sv.roster.slice().sort((a, c) => (party.has(c.id) ? 1 : 0) - (party.has(a.id) ? 1 : 0));
     for (const r of recs) {
-      const row = h('div', 'sh-fr'); row.appendChild(portraitEl(PR.CLASSES[r.cls]?.sprite, 'k-portrait sh-mini', r.name[0]));
+      const row = h('div', 'sh-fr'); row.appendChild(portraitEl(campaignArt(r, PR.CLASSES[r.cls]?.sprite), 'k-portrait sh-mini', r.name[0]));
       let right = '';
       const worn = SLOTS.some((s) => r.equip?.[s] === id);
       const ok = canEquip(r.cls, r.support, id, slot, slot === 'offhand' ? r.equip?.weapon : null);

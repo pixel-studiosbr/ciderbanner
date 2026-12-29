@@ -1,3 +1,4 @@
+import { campaignArt } from '../kit.js';
 // Results: VICTORY / DEFEAT banner, per-unit EXP and JP with animated bars and level-up stamps, spoils, recruits.
 // Victory -> Continue -> the node's outro scene (first clear) -> world map. Defeat -> Retry or Return to map.
 import { nodeImg } from '../regions.js';
@@ -78,7 +79,7 @@ export async function show(el, _arg, { go }) {
   const E = PR.EXP_PER_LEVEL();
   const rows = res.units.map((u) => {
     const r = byId.get(u.id); if (!r) return null;
-    const row = h('div', 'rs-row'); row.appendChild(portraitEl(PR.CLASSES[u.cls]?.sprite, 'k-portrait sm', u.name[0]));
+    const row = h('div', 'rs-row'); row.appendChild(portraitEl(campaignArt(r, PR.CLASSES[u.cls]?.sprite), 'k-portrait sm', u.name[0]));
     // bar starts at the pre-battle EXP (derived from the gain), fills to 100 per level gained, lands on the current EXP
     const expBefore = ((r.exp - (u.expGained - u.levelsGained * E)) % E + E) % E;
     const st = res.stats?.[u.id]; const did = st ? [st.kills ? `${st.kills} derrotados` : null, st.dmg ? `${st.dmg} dano` : null, st.heal ? `${st.heal} cura` : null].filter(Boolean).join(' &middot; ') : '';
@@ -91,7 +92,7 @@ export async function show(el, _arg, { go }) {
   if (!rows.length) body.appendChild(h('div', 'k-small k-dim', "Sem relatórios."));
   if (res.recruits?.length) {
     const rw = win("Novo recruta", 'rs-recruit'); side.appendChild(rw);
-    for (const n of res.recruits) { const e = h('div', 'rs-rec'); e.appendChild(portraitEl(PR.CLASSES[n.cls]?.sprite, 'k-portrait md', n.name[0])); e.appendChild(h('div', '', `<div class="rs-name">${esc(n.name)}</div><div class="k-small">${esc(PR.className(n.cls))} &middot; Nv ${n.lvl}</div><div class="k-small k-gold">entrou na companhia!</div>`)); rw.querySelector('.k-body').appendChild(e); }
+    for (const n of res.recruits) { const e = h('div', 'rs-rec'); e.appendChild(portraitEl(campaignArt(n, PR.CLASSES[n.cls]?.sprite), 'k-portrait md', n.name[0])); e.appendChild(h('div', '', `<div class="rs-name">${esc(n.name)}</div><div class="k-small">${esc(PR.className(n.cls))} &middot; Nv ${n.lvl}</div><div class="k-small k-gold">entrou na companhia!</div>`)); rw.querySelector('.k-body').appendChild(e); }
   }
   const unlockedAll = res.units.flatMap((u) => (u.unlocked || []).map((c) => `${u.name}: ${PR.className(c)}`));
   if (unlockedAll.length) side.appendChild(win("Classes desbloqueadas", 'rs-unlock', unlockedAll.map((t) => `<div class="k-small">${esc(t)}</div>`).join('')));
