@@ -92,30 +92,52 @@ function drawEdge(g, w, h) {
   g.fillStyle = 'rgba(255,255,255,0.88)'; g.fillRect(0, h * 0.55, w, h * 0.45);
 }
 // the genre's tile cursor: a yellow ring with a small blade hanging beneath it.
+function facet(g, points, fill, stroke = false) {
+  g.beginPath();
+  points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  if (stroke) {
+    g.lineJoin = 'round';
+    g.strokeStyle = '#20182b';
+    g.lineWidth = 0.045;
+    g.stroke();
+  }
+}
+
 function drawMarker(g, w, h) {
-  const cx = w / 2, r = w * 0.36; g.lineJoin = 'round';
-  // blade
-  g.beginPath(); g.moveTo(cx - w * 0.07, h * 0.55); g.lineTo(cx + w * 0.07, h * 0.55); g.lineTo(cx + w * 0.045, h * 0.86); g.lineTo(cx, h * 0.97); g.lineTo(cx - w * 0.045, h * 0.86); g.closePath();
-  g.fillStyle = '#e9edf5'; g.fill(); g.lineWidth = w * 0.045; g.strokeStyle = '#1e1a14'; g.stroke();
-  g.beginPath(); g.moveTo(cx - w * 0.02, h * 0.58); g.lineTo(cx - w * 0.02, h * 0.86); g.lineWidth = w * 0.03; g.strokeStyle = '#8d95a8'; g.stroke();
-  // ring
-  g.beginPath(); g.arc(cx, h * 0.3, r, 0, Math.PI * 2); g.arc(cx, h * 0.3, r * 0.5, 0, Math.PI * 2, true);
-  g.fillStyle = '#f2c630'; g.fill('evenodd'); g.lineWidth = w * 0.05; g.strokeStyle = '#1e1a14'; g.stroke();
-  g.beginPath(); g.arc(cx, h * 0.3, r * 0.76, Math.PI * 1.05, Math.PI * 1.75); g.lineWidth = w * 0.09; g.strokeStyle = '#fff2a8'; g.stroke();
-  g.beginPath(); g.arc(cx, h * 0.3, r * 0.76, Math.PI * 0.15, Math.PI * 0.8); g.lineWidth = w * 0.09; g.strokeStyle = '#c98b12'; g.stroke();
+  g.save();
+  g.scale(w, h);
+  facet(g, [[.5,.96],[.09,.32],[.27,.14],[.5,.05],[.73,.14],[.91,.32]], '#f2ac32', true);
+  facet(g, [[.5,.86],[.16,.31],[.5,.13]], '#fff2ac');
+  facet(g, [[.5,.86],[.84,.31],[.5,.13]], '#bc5d20');
+  facet(g, [[.5,.64],[.25,.31],[.5,.15],[.75,.31]], '#2675a7', true);
+  facet(g, [[.5,.53],[.32,.31],[.5,.2]], '#9efaff');
+  g.restore();
 }
-// Facing arrow (end-of-turn direction pick, refs: the genre's four ground arrows around the unit). Points toward -Y of the
-// canvas, i.e. +Z of the ground plane before the mesh's yaw is applied.
+
 function drawArrow(g, w, h) {
-  g.clearRect(0, 0, w, h); g.lineJoin = 'miter';
-  g.beginPath(); g.moveTo(w * 0.5, h * 0.04); g.lineTo(w * 0.96, h * 0.52); g.lineTo(w * 0.66, h * 0.52); g.lineTo(w * 0.66, h * 0.96); g.lineTo(w * 0.34, h * 0.96); g.lineTo(w * 0.34, h * 0.52); g.lineTo(w * 0.04, h * 0.52); g.closePath();
-  g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = w * 0.07; g.strokeStyle = '#141008'; g.stroke();
+  g.clearRect(0, 0, w, h);
+  g.save();
+  g.scale(w, h);
+  facet(g, [[.5,.04],[.95,.63],[.69,.55],[.69,.92],[.5,.81],[.31,.92],[.31,.55],[.05,.63]], '#fff', true);
+  facet(g, [[.5,.13],[.86,.57],[.61,.45],[.61,.82],[.5,.75]], '#9ab9db');
+  g.restore();
 }
+
 function drawTag(g, w, h, text) {
-  g.clearRect(0, 0, w, h); g.font = `bold ${Math.round(h * 0.82)}px "Cinder Pixel", "DejaVu Serif", serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineJoin = 'miter'; g.miterLimit = 2; g.lineWidth = h * 0.16; g.strokeStyle = '#1e1a14'; g.strokeText(text, w / 2, h * 0.55);
-  const grad = g.createLinearGradient(0, h * 0.15, 0, h * 0.9); grad.addColorStop(0, '#fff3a0'); grad.addColorStop(0.5, '#f5c72e'); grad.addColorStop(1, '#d88f10');
-  g.fillStyle = grad; g.fillText(text, w / 2, h * 0.55);
+  g.clearRect(0, 0, w, h);
+  g.save();
+  g.scale(w, h);
+  facet(g, [[.04,.5],[.17,.08],[.83,.08],[.96,.5],[.83,.92],[.17,.92]], '#ffdb85', true);
+  facet(g, [[.09,.5],[.2,.16],[.8,.16],[.91,.5],[.8,.84],[.2,.84]], '#292139');
+  g.restore();
+  g.font = 'bold ' + Math.round(h * .55) + 'px "Cinder Pixel", serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffedb2';
+  g.fillText(text, w / 2, h * .525, w * .65);
 }
 
 export class TileOverlay {

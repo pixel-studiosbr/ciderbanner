@@ -382,9 +382,36 @@ function dark3(rp) { return rp.map((c) => [c[0] * 0.7, c[1] * 0.7, c[2] * 0.78])
 
 const cache = {}, frameCache = {};
 export const CREATURES = Object.keys(DEFS);
+// The illustrated atlas has three poses in each row, at a stride of 512 x 216.
+// Wait for decoding alongside the unit atlas preload. The procedural painter
+// supplies the same interface when the image cannot be decoded.
+const sheetWidths = { pyrelord: 384, frost_maiden: 384, storm_elder: 408,
+  hearthling: 224, gemfox: 240, wyrm_sovereign: 512 };
+let sheet;
+export async function preloadSummons() {
+  const image = new Image();
+  image.src = './sprites/summons.png';
+  try {
+    await image.decode();
+    sheet = image;
+  } catch (error) {
+    console.warn('Summon atlas unavailable', error);
+  }
+}
+
 function frameImage(key, i) {
-  const fc = frameCache[key] || (frameCache[key] = []); if (fc[i]) return fc[i];
-  const d = DEFS[key]; fc[i] = paintFrame(d.w, d.h, (P) => d.paint(P, d.frames[i]), { rim: d.rim, rimK: d.rimK }); return fc[i];
+  const fc = frameCache[key] || (frameCache[key] = []);
+  if (fc[i]) return fc[i];
+  const d = DEFS[key];
+  if (sheet) {
+    const width = sheetWidths[key];
+    const g = mkCanvas(width, d.h).getContext('2d');
+    g.drawImage(sheet, i * 512, CREATURES.indexOf(key) * 216, width, d.h, 0, 0, width, d.h);
+    fc[i] = g.getImageData(0, 0, width, d.h);
+  } else {
+    fc[i] = paintFrame(d.w, d.h, P => d.paint(P, d.frames[i]), { rim: d.rim, rimK: d.rimK });
+  }
+  return fc[i];
 }
 // incremental warm-up: paints ONE missing frame (~5-120 ms) and returns true, or false once every frame is cached,
 // so an idle loop can spread the whole roster over several idle slices instead of one long stall
@@ -404,7 +431,7 @@ export function releaseCreature(key) {
 export function paintCreature(key) {
   if (cache[key]) return cache[key];
   const d = DEFS[key]; if (!d) return null;
-  const pad = 20, cw = d.w + pad * 2, ch = d.h + pad * 2, n = d.frames.length;
+  const pad = 20, cw = frameImage(key, 0).width + pad * 2, ch = d.h + pad * 2, n = d.frames.length;
   const atlas = mkCanvas(cw * n, ch), ag = atlas.getContext('2d');
   const glow = mkCanvas(cw * n, ch), gg = glow.getContext('2d');
   const tmp = mkCanvas(cw, ch), tg = tmp.getContext('2d');

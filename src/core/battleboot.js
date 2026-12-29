@@ -1,3 +1,4 @@
+import { preloadSummons } from '../vfx/summonart.js';
 // The battle boot: the former body of src/main.js, moved here verbatim (import paths re-rooted) so main.js can route
 // between this and the campaign shell. Campaign hooks are the `camp` lines only; with no ?slot they are all no-ops.
 import * as THREE from 'three';
@@ -60,6 +61,7 @@ const names = camp ? camp.names : { A: ['Aldric', 'Seren', 'Tobin', 'Ysolde', 'O
 // from what addUnit asks for — a miss would only cost a cache-cold fetch, never a wrong sheet.
 const propsP = buildProps(MAP, { landscape });
 // CLASSES[cls].sprite first: a job that borrows another class's sheet (the hero's Oathknight -> knight) resolves there.
+const summonP = preloadSummons();
 const atlasP = preloadAtlases([...roster.A, ...roster.B].map((c) => CLASSES[c]?.sprite || spriteFor(c)));
 // Optional modules owned by other items are wired here if present (camera cinematics, audio).
 const optional = import.meta.glob(['../render/cinematics.js', '../audio/audio.js']);
@@ -80,7 +82,7 @@ const battle = new Battle({ map: MAP, scene, camera, vfx, ui, overlay });
 vfx.attach?.(battle); // CRITIQUE_R2 integration bug 1: without this fx_ko/fx_raise/fx_charge never play
 camera.lookAt(new THREE.Vector3(MAP.w / 2, 1.2, MAP.d / 2), true);
 
-await atlasP; mark('atlases'); // every sheet the loop below needs is now in atlasCache; the loop itself is unchanged
+await Promise.all([atlasP, summonP]); mark('atlases'); // every sheet the loop below needs is now in atlasCache; the loop itself is unchanged
 for (const team of ['A', 'B']) for (let i = 0; i < roster[team].length; i++) {
   const sp = MAP.spawns[team][i]; if (!sp) break; const [x, z] = sp;
   const u = await battle.addUnit(team, roster[team][i], x, z, names[team][i], camp?.opts[team][i]); camp?.placed(team, i, u);

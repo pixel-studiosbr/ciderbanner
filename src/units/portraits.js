@@ -1,3 +1,4 @@
+import { illustratedName } from './illustrated.js';
 // Head-and-shoulders PORTRAITS, pre-rendered from the high-resolution source frames by tools/pack_portraits.py
 // (public/portraits/<sheet>.png 96x96 and <sheet>@48.png 48x48, transparent background -- the UI draws the frame).
 // Portraits are keyed by SPRITE SHEET; a class key (or a unit) resolves to its sheet through the roster, so a class
@@ -42,6 +43,12 @@ export function portraitSheet(x) {
 
 /** URL of the packed portrait (size 96 or 48; anything <= 48 picks the 48) or null when there is none. */
 export function portraitUrl(sheetOrClass, size = 96) {
+  if (sheetOrClass && typeof sheetOrClass === 'object') {
+    const art = illustratedName(sheetOrClass);
+    if (art && new URLSearchParams(globalThis.location?.search).get('sprites') !== 'classic') {
+      return BASE + 'portraits/' + art + (size <= 48 ? '@48' : '') + '.png';
+    }
+  }
   const s = portraitSheet(sheetOrClass);
   if (!s) return null;
   return `${BASE}portraits/${encodeURIComponent(s)}${size <= 48 ? '@48' : ''}.png`;

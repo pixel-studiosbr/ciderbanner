@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { facingFrom, HEIGHT_STEP } from '../../game/rules.js';
 import { CLASSES } from '../../game/data.js';
 import { walkPath } from '../../units/anim.js';
-import { loadAtlas, UnitSprite } from '../../units/sprites.js';
+import { loadUnitAtlas, UnitSprite } from '../../units/sprites.js';
 import { spriteFor } from '../../units/roster.js';
 import { CAST, BOSSES } from '../data.js';
 import { h, esc, sleep, sfx, portraitEl, audio } from '../kit.js';
@@ -243,7 +243,7 @@ export class Stage {
   async spawn(key, x, z, team = 'A') {
     const c = CAST[key]; const r = this.rec(key); const cls = r?.cls || c?.cls; if (!cls) return null;
     const name = CLASSES[cls]?.sprite || spriteFor(cls);
-    const atlas = await loadAtlas(name); const s = new UnitSprite(atlas, {}); s.setTeam(team);
+    const atlas = await loadUnitAtlas({ spriteName: name, companyKey: key, name: c?.name, team }); const s = new UnitSprite(atlas, {}); s.setTeam(team);
     s.root.position.copy(this.wp(x, z)); this.b.unitGroup.add(s.root);
     const e = { key, s, p: { x, z, facing: 0 }, extra: true, team, visible: true, spriteName: name };
     this.extras.set(key, e); return e;

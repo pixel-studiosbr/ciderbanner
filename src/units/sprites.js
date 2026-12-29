@@ -1,3 +1,4 @@
+import { illustratedName } from './illustrated.js';
 import * as THREE from 'three';
 import { SPRITE_H, TILE } from '../core/config.js';
 import { registerSprite, attachScene, occStats } from './occlusion.js';
@@ -94,6 +95,19 @@ async function decodeLevels(name, levels) {
   });
   return { mips, bitmap: false };
 }
+export async function loadUnitAtlas(unit) {
+  const classic = new URLSearchParams(location.search).get('sprites') === 'classic';
+  const art = classic ? null : illustratedName(unit);
+  if (art) {
+    try {
+      return await loadAtlas(art);
+    } catch (error) {
+      console.warn('Missing illustrated atlas', art, error);
+    }
+  }
+  return loadAtlas(unit.spriteName);
+}
+
 export async function loadAtlas(name) {
   if (atlasCache.has(name)) return atlasCache.get(name);
   const p = (async () => {
@@ -629,7 +643,7 @@ export class UnitSprite {
     this.stag = 0; this.stagT = 0; STAGGER.add(this);
     // R19: motion profile (roster.js motionForSheet) + turn-in-place state. A facing change used to be a one-frame pop;
     // it now plays a quick edge-on squeeze (the body narrows and opens out on the new side), the genre's turn read.
-    this.motion = motionForSheet(atlas.name); this.camYaw = 0; this._lastFacing = this.facing; this.turnAt = -1e9;
+    this.motion = motionForSheet(meta.originalClass || atlas.name); this.camYaw = 0; this._lastFacing = this.facing; this.turnAt = -1e9;
     registerSprite(this);
   }
   setFrame(row, col, mirror) {
@@ -726,6 +740,12 @@ export class UnitSprite {
       // about the screen axis, which is the 2-D trick the genre's lying frames read as (a reference capture): the body is fully
       // legible on its side instead of collapsing into a foreshortened smear the way a ground-plane lay-down does.
       // A small backward tilt puts it into the ground plane, and the pivot slides so the body centres on its own tile.
+      if (this.meta.drawnKO && e >= 0.84) {
+        this.setFrame(row, 11, mirror);
+        P.rotation.set(0, 0, 0);
+        P.position.set(0, lift, 0);
+        return;
+      }
       const side = mirror ? -1 : 1; // fall away from the direction faced
       P.rotation.set(-0.30 * e, 0, side * Math.PI / 2 * e);
       P.position.set(side * this.heightUnits * 0.42 * e, 0.12 * e + lift, 0.02 * e);
